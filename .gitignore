@@ -1,0 +1,13 @@
+# Kaynak raporlar ve prototip arşivi (kişisel bilgi içerir, repoya alınmaz)
+/*.pdf
+/*.zip
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.next/
+*.db
