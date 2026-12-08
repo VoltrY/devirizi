@@ -107,6 +107,63 @@ def login(data: LoginIn, request: Request, response: Response, db: Session = Dep
     return me_payload(db, ctx)
 
 
+# --- Demo girişi (yalnız APP_ENV=development/test) -----------------------------------------
+# Giriş ekranında sentetik seed hesaplarıyla tek tıkla oturum açmayı sağlar. Canlı ortamda iki uç
+# da 404 döner; yalnız ".example" alan adlı (seed.py) hesaplar kabul edilir, parola istemciye gitmez.
+DEMO_SUFFIX = ".example"
+
+
+def _demo_guard() -> None:
+    if not settings.is_dev:
+        raise ApiError(404, "not_found", "Bulunamadı.")
+
+
+@router.get("/demo-accounts")
+def demo_accounts(db: Session = Depends(get_db)):
+    _demo_guard()
+    rows = db.execute(
+        select(User, RoleMembership, Organization)
+        .join(RoleMembership, RoleMembership.user_id == User.id)
+        .join(Organization, Organization.id == RoleMembership.org_id)
+        .where(User.active.is_(True), RoleMembership.active.is_(True), User.email.like(f"%{DEMO_SUFFIX}"))
+        .order_by(Organization.id, RoleMembership.id)
+    ).all()
+    seen: set[int] = set()
+    out = []
+    for user, m, org in rows:
+        if user.id in seen:  # kullanıcının oturum açacağı ilk kurum
+            continue
+        seen.add(user.id)
+        out.append({"email": user.email, "name": user.display_name, "org": org.name,
+                    "role": m.role, "role_label": ROLE_LABELS[m.role], "title": m.title})
+    return out
+
+
+class DemoLoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=180)
+
+
+@router.post("/demo-login")
+def demo_login(data: DemoLoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    _demo_guard()
+    email = data.email.strip().lower()
+    user = db.scalar(select(User).where(func.lower(User.email) == email))
+    if not email.endswith(DEMO_SUFFIX) or not user or not user.active:
+        raise ApiError(404, "not_found", "Demo hesabı bulunamadı.")
+    membership = db.scalar(
+        select(RoleMembership).where(RoleMembership.user_id == user.id, RoleMembership.active.is_(True))
+        .order_by(RoleMembership.org_id).limit(1)
+    )
+    if not membership:
+        raise ApiError(403, "no_active_membership", "Hesabın aktif bir kurum üyeliği yok.")
+    token, csrf, sess = create_session(db, user, membership.org_id, request.headers.get("user-agent", ""))
+    audit.record(db, org_id=membership.org_id, actor=user, action="auth.login", target_type="user",
+                 target_id=user.id, target_label=user.display_name, detail="Demo hesabıyla giriş")
+    db.commit()
+    _set_cookies(response, token, csrf)
+    return me_payload(db, Ctx(user=user, membership=membership, org=membership.organization, session=sess))
+
+
 @router.post("/logout")
 def logout(response: Response, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
     ctx.session.revoked_at = utcnow()

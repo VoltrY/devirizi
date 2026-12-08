@@ -94,7 +94,7 @@ export default function NewHandoverPage() {
                   <option value="">Seçin</option>
                   {people.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} · {p.title || p.role_label}
+                      {p.name} ({p.title || p.role_label})
                     </option>
                   ))}
                 </select>
@@ -111,7 +111,7 @@ export default function NewHandoverPage() {
                     .filter((p) => String(p.id) !== from)
                     .map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name} · {p.title || p.role_label}
+                        {p.name} ({p.title || p.role_label})
                       </option>
                     ))}
                 </select>
@@ -192,7 +192,7 @@ export default function NewHandoverPage() {
             <p className="text-[12.5px] text-ink-2">
               {fromUser && toUser ? (
                 <>
-                  {fromUser.name} → {toUser.name} · {selected.length} varlık
+                  {fromUser.name} → {toUser.name}, {selected.length} varlık
                 </>
               ) : (
                 "Başka açık pakette olan varlıklar seçilemez."

@@ -177,8 +177,8 @@ function AssetsInner() {
                         </div>
                         {/* Mobilde ikincil bilgiler satır altına */}
                         <div className="mt-0.5 text-[12px] text-ink-2 md:hidden">
-                          {a.kind_label} · {a.primary_owner?.name ?? "Sorumlu yok"}
-                          {a.active_handover && ` · ${a.active_handover.code}`}
+                          {a.kind_label}, {a.primary_owner?.name ?? "sorumlu yok"}
+                          {a.active_handover && `, devirde: ${a.active_handover.code}`}
                         </div>
                       </td>
                       <td className="hide-sm whitespace-nowrap text-ink-2">{a.kind_label}</td>

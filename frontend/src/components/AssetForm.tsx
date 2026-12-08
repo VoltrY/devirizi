@@ -87,7 +87,7 @@ export function AssetForm({ open, onClose, onSaved, asset, ownerOnly }: Props) {
       open={open}
       onClose={onClose}
       wide
-      title={asset ? `${asset.code} · Varlığı düzenle` : "Yeni dijital varlık"}
+      title={asset ? `Varlığı düzenle: ${asset.code}` : "Yeni dijital varlık"}
       description="Parola, API anahtarı veya erişim tokenı girmeyin; Devirİzi bu bilgileri saklamaz ve reddeder."
       footer={
         <>
@@ -138,7 +138,7 @@ export function AssetForm({ open, onClose, onSaved, asset, ownerOnly }: Props) {
                   <option value="">Seçin</option>
                   {(projects.data ?? []).map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.code} · {p.name}
+                      {p.code} {p.name}
                     </option>
                   ))}
                 </select>
@@ -148,7 +148,7 @@ export function AssetForm({ open, onClose, onSaved, asset, ownerOnly }: Props) {
                   <option value="">Seçin</option>
                   {people.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} · {p.role_label}
+                      {p.name} ({p.role_label})
                     </option>
                   ))}
                 </select>

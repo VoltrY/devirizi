@@ -38,7 +38,7 @@ export function ProjectForm({ project, onClose, onSaved }: { project?: ProjectRo
     <Dialog
       open
       onClose={onClose}
-      title={project ? `${project.code} · Projeyi düzenle` : "Yeni proje"}
+      title={project ? `Projeyi düzenle: ${project.code}` : "Yeni proje"}
       footer={
         <>
           <Button type="button" onClick={onClose}>
@@ -68,7 +68,7 @@ export function ProjectForm({ project, onClose, onSaved }: { project?: ProjectRo
             <option value="">Atanmamış</option>
             {(dir.data ?? []).map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name} · {p.role_label}
+                {p.name} ({p.role_label})
               </option>
             ))}
           </select>

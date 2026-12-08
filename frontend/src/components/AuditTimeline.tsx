@@ -33,7 +33,7 @@ export function AuditTimeline({ events, showTarget = true }: { events: AuditRow[
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-medium">{e.actor.name}</span>
                 <span className={e.outcome === "success" ? "" : "text-danger"}>{e.action_label.toLocaleLowerCase("tr-TR")}</span>
-                {e.outcome !== "success" && <span className="text-[12px] font-medium text-danger">· {e.outcome_label}</span>}
+                {e.outcome !== "success" && <span className="text-[12px] font-medium text-danger">({e.outcome_label})</span>}
                 <span className="mono ml-auto text-ink-3">{fmtDateTime(e.at)}</span>
               </div>
               {showTarget && e.target_label && (

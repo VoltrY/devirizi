@@ -95,8 +95,8 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
             <Link href={`/handovers/${a.active_handover.id}`} className="font-medium underline">
               {a.active_handover.code}
             </Link>{" "}
-            paketinde açık devirde · madde durumu: {a.active_handover.item_status_label}
-            {a.active_handover.overdue && " · son tarih geçti"}
+            paketinde açık devirde. Madde durumu: {a.active_handover.item_status_label}.
+            {a.active_handover.overdue && " Son tarih geçti."}
           </Alert>
         )}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -110,7 +110,7 @@ export default function AssetDetailPage({ params }: { params: Promise<{ id: stri
                   ["Erişim düzeyi", a.privileged ? "Ayrıcalıklı (yönetici düzeyi)" : "Standart"],
                   ["Son doğrulama", <span key="v" className="mono">{fmtDate(a.last_verified_at)}</span>],
                   ["Notlar", a.notes ? <span className="whitespace-pre-line">{a.notes}</span> : <span className="text-ink-3">—</span>],
-                  ["Kayıt", <span key="c" className="text-ink-2">Oluşturma <span className="mono">{fmtDateTime(a.created_at)}</span> · güncelleme <span className="mono">{fmtDateTime(a.updated_at)}</span></span>],
+                  ["Kayıt", <span key="c" className="text-ink-2">Oluşturma <span className="mono">{fmtDateTime(a.created_at)}</span>, son güncelleme <span className="mono">{fmtDateTime(a.updated_at)}</span></span>],
                 ]}
               />
               <p className="mt-3 border-t border-line pt-3 text-[12px] text-ink-2">Parola, API anahtarı ve erişim tokenı Devirİzi’de saklanmaz. Erişim, platformun kendi yönetim panelinden verilir ve kaldırılır.</p>

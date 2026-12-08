@@ -12,7 +12,7 @@ function browser(ua: string) {
   if (!ua) return "Bilinmeyen istemci";
   const b = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Tarayıcı";
   const os = /Mac OS X/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Linux/.test(ua) ? "Linux" : "";
-  return os ? `${b} · ${os}` : b;
+  return os ? `${b}, ${os}` : b;
 }
 
 export default function SettingsPage() {

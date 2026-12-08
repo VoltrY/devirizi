@@ -78,7 +78,7 @@ def create_project(data: ProjectIn, ctx: Ctx = Depends(current_ctx), db: Session
         db.rollback()
         raise ApiError(409, "duplicate", "Aynı kod veya ada sahip bir proje zaten var.") from exc
     audit.record(db, org_id=ctx.org_id, actor=ctx.user, action="project.created", target_type="project",
-                 target_id=p.id, target_label=f"{p.code} · {p.name}")
+                 target_id=p.id, target_label=f"{p.code} {p.name}")
     db.commit()
     return project_row(p, 0, 0, db.get(User, p.lead_user_id) if p.lead_user_id else None)
 
@@ -104,7 +104,7 @@ def update_project(project_id: int, data: ProjectPatch, ctx: Ctx = Depends(curre
         raise ApiError(409, "duplicate", "Aynı ada sahip bir proje zaten var.") from exc
     if changes:
         audit.record(db, org_id=ctx.org_id, actor=ctx.user, action="project.updated", target_type="project",
-                     target_id=p.id, target_label=f"{p.code} · {p.name}", detail="Değişen alanlar: " + ", ".join(changes))
+                     target_id=p.id, target_label=f"{p.code} {p.name}", detail="Değişen alanlar: " + ", ".join(changes))
     db.commit()
     assets, open_h = _counts(db, ctx.org_id)
     return project_row(p, assets.get(p.id, 0), open_h.get(p.id, 0), db.get(User, p.lead_user_id) if p.lead_user_id else None)

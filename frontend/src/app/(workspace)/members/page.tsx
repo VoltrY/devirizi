@@ -74,7 +74,7 @@ export default function MembersPage() {
       <PageHeader
         crumbs={[{ label: me.org.name }, { label: "Kurum ve Üyeler" }]}
         title="Kurum ve Üyeler"
-        meta={data ? <span className="num">{data.filter((m) => m.active).length} aktif üye · {data.length} toplam</span> : null}
+        meta={data ? <span className="num">{data.filter((m) => m.active).length} aktif üye, toplam {data.length}</span> : null}
         actions={me.permissions.manage_members ? <Button variant="primary" onClick={() => setAdding(true)}>Üye ekle</Button> : undefined}
       />
       <Page>

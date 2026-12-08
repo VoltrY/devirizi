@@ -95,7 +95,7 @@ export function EditMembership({ m, onClose, onSaved }: { m: MembershipView; onC
     <Dialog
       open
       onClose={onClose}
-      title={`${m.user.name} · Üyeliği düzenle`}
+      title={`Üyeliği düzenle: ${m.user.name}`}
       footer={
         <>
           {!self &&

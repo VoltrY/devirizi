@@ -216,7 +216,7 @@ def create_asset(data: AssetIn, ctx: Ctx = Depends(current_ctx), db: Session = D
         db.add(AssetOwnership(org_id=ctx.org_id, asset_id=a.id, user_id=uid, kind="secondary"))
     _set_links(db, ctx, a, data.linked_project_ids)
     audit.record(db, org_id=ctx.org_id, actor=ctx.user, action="asset.created", target_type="asset", target_id=a.id,
-                 target_label=f"{a.code} · {a.name}", asset_id=a.id)
+                 target_label=f"{a.code} {a.name}", asset_id=a.id)
     db.commit()
     return OrgIndex(db, ctx.org_id, today()).asset_row(a)
 
@@ -297,7 +297,7 @@ def update_asset(asset_id: int, data: AssetPatch, ctx: Ctx = Depends(current_ctx
     if changes:
         audit.record(db, org_id=ctx.org_id, actor=ctx.user,
                      action="asset.owner_changed" if "birincil sorumlu" in changes else "asset.updated",
-                     target_type="asset", target_id=a.id, target_label=f"{a.code} · {a.name}",
+                     target_type="asset", target_id=a.id, target_label=f"{a.code} {a.name}",
                      detail="Değişen alanlar: " + ", ".join(changes), asset_id=a.id)
         escalate_open_items_for_asset(db, ctx, a, "Varlık güncellemesi sonrası")
     db.commit()
@@ -312,7 +312,7 @@ def verify_asset(asset_id: int, ctx: Ctx = Depends(current_ctx), db: Session = D
         raise ApiError(403, "forbidden", "Sahipliği yalnızca birincil sorumlu veya yönetici doğrulayabilir.")
     a.last_verified_at = today()
     audit.record(db, org_id=ctx.org_id, actor=ctx.user, action="asset.verified", target_type="asset", target_id=a.id,
-                 target_label=f"{a.code} · {a.name}", detail="Sahiplik ve erişim bilgisi güncel olarak beyan edildi (insan beyanı).",
+                 target_label=f"{a.code} {a.name}", detail="Sahiplik ve erişim bilgisi güncel olarak beyan edildi (insan beyanı).",
                  asset_id=a.id)
     db.commit()
     return OrgIndex(db, ctx.org_id, today()).asset_row(a)

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { post, type Me } from "@/lib/api";
-import { LogoMark } from "./Logo";
+import { Logo, LogoMark } from "./Logo";
 import { useMe } from "./session";
 import { cx } from "./ui";
 
@@ -87,7 +87,7 @@ function OrgSwitcher({ me }: { me: Me }) {
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[12.5px] font-medium">{me.org.name}</span>
-          <span className="block text-[11.5px] text-ink-2">{many ? `${me.organizations.length} kurum · değiştir` : "Kurum"}</span>
+          <span className="block text-[11.5px] text-ink-2">{many ? `${me.organizations.length} kurumda üyelik` : "Kurum"}</span>
         </span>
         {many && (
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-ink-3" aria-hidden="true">
@@ -125,9 +125,8 @@ function SidebarBody({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="space-y-3 px-3 pb-3 pt-4">
-        <Link href="/" className="flex items-center gap-2 px-1 text-brand" onClick={onNavigate}>
-          <LogoMark size={20} />
-          <span className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Devirİzi</span>
+        <Link href="/" className="flex items-center px-1 py-1" onClick={onNavigate} aria-label="Devirİzi, Genel Bakış">
+          <Logo height={22} />
         </Link>
         <OrgSwitcher me={me} />
       </div>
@@ -144,7 +143,7 @@ function SidebarBody({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
                   aria-current={active ? "page" : undefined}
                   className={cx(
                     "flex h-8 items-center gap-2.5 rounded-[6px] px-2.5 text-[13px]",
-                    active ? "bg-brand-tint font-medium text-brand" : "text-ink-2 hover:bg-surface hover:text-ink",
+                    active ? "bg-surface font-semibold text-ink" : "text-ink-2 hover:bg-surface/70 hover:text-ink",
                   )}
                 >
                   <Icon d={n.icon} />
@@ -182,8 +181,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   useEffect(() => setDrawer(false), [pathname]);
   return (
-    <div className="min-h-screen md:pl-[220px]">
-      <aside className="fixed inset-y-0 left-0 hidden w-[220px] border-r border-line bg-bg md:block">
+    <div className="min-h-screen bg-surface md:pl-[232px]">
+      <aside className="fixed inset-y-0 left-0 hidden w-[232px] border-r border-line bg-bg md:block">
         <SidebarBody me={me} />
       </aside>
       {/* 390px: gezinme üst çubuktaki menü düğmesiyle açılan çekmece */}
@@ -193,9 +192,8 @@ export function Shell({ children }: { children: ReactNode }) {
             <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
         </button>
-        <Link href="/" className="flex items-center gap-2 text-brand">
-          <LogoMark />
-          <span className="text-[14px] font-semibold text-ink">Devirİzi</span>
+        <Link href="/" className="flex items-center" aria-label="Devirİzi, Genel Bakış">
+          <LogoMark size={18} />
         </Link>
         <span className="ml-auto truncate text-[12px] text-ink-2">{me.org.name}</span>
       </div>
@@ -216,7 +214,7 @@ export function Shell({ children }: { children: ReactNode }) {
 export function PageHeader({ crumbs, title, meta, actions, search }: { crumbs?: { href?: string; label: string }[]; title: ReactNode; meta?: ReactNode; actions?: ReactNode; search?: ReactNode }) {
   return (
     <>
-      <div className="hidden h-[52px] items-center gap-3 border-b border-line bg-bg px-6 md:flex">
+      <div className="hidden h-[52px] items-center gap-3 border-b border-line bg-surface px-8 md:flex">
         <nav aria-label="Konum" className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-ink-2">
           {(crumbs ?? []).map((c, i) => (
             <span key={i} className="flex min-w-0 items-center gap-1.5">
@@ -233,10 +231,10 @@ export function PageHeader({ crumbs, title, meta, actions, search }: { crumbs?: 
         </nav>
         <div className="ml-auto flex items-center gap-2">{search}</div>
       </div>
-      <div className="mx-auto max-w-[1240px] px-4 pt-5 md:px-6">
+      <div className="mx-auto max-w-[1240px] px-4 pt-6 md:px-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
           <div className="min-w-0 flex-1">
-            <h1 className="text-[20px] font-semibold leading-7 tracking-[-0.01em]">{title}</h1>
+            <h1 className="text-[24px] font-semibold leading-8">{title}</h1>
             {meta && <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-ink-2">{meta}</div>}
           </div>
           {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
@@ -248,5 +246,5 @@ export function PageHeader({ crumbs, title, meta, actions, search }: { crumbs?: 
 }
 
 export function Page({ children }: { children: ReactNode }) {
-  return <div className="mx-auto max-w-[1240px] space-y-4 px-4 pb-12 pt-4 md:px-6">{children}</div>;
+  return <div className="mx-auto max-w-[1240px] space-y-8 px-4 pb-16 pt-5 md:px-8">{children}</div>;
 }

@@ -54,7 +54,7 @@ function ActionDialog({ hid, pending, onClose, onDone }: { hid: number; pending:
       title={title}
       description={
         <>
-          {item.asset.name} · <span className="mono">{item.asset.code}</span>
+          {item.asset.name} <span className="mono">{item.asset.code}</span>
         </>
       }
       footer={
@@ -125,7 +125,7 @@ function HistoryList({ history }: { history: ApprovalView[] }) {
             <span className="mono mr-2">{fmtDateTime(a.created_at)}</span>
             <span className="mr-1 font-medium">{a.actor?.name}</span>
             <span>
-              · {a.label} <span className="mono">r{a.revision}</span>
+              {a.label} <span className="mono">r{a.revision}</span>
             </span>
             {a.note && <span className={a.kind === "objection" ? "text-danger" : ""}> — “{a.note}”</span>}
             {a.invalidated_at && <span className="block pl-[1px] text-[12px]">Geçersiz: {a.invalidated_reason}</span>}
@@ -142,10 +142,10 @@ function ItemSection({ item, blockers, onAction, closed }: { item: HandoverItemV
     delivery: "Devredenin teslim beyanı bekleniyor",
     acceptance: "Devralanın doğrulaması bekleniyor",
     it_removal: "BT sorumlusunun manuel kontrolü bekleniyor",
-    auditor: `Zorunlu · ${item.requires_auditor_reason}`,
+    auditor: `Zorunlu: ${item.requires_auditor_reason}`,
   };
   return (
-    <section id={`item-${item.id}`} className="scroll-mt-16 rounded-[8px] border border-line bg-surface">
+    <section id={`item-${item.id}`} className="scroll-mt-16 border border-line-strong bg-surface">
       <header className="flex flex-col gap-2 border-b border-line px-4 py-3 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <Link href={`/assets/${item.asset.id}`} className="link font-semibold">
@@ -169,7 +169,7 @@ function ItemSection({ item, blockers, onAction, closed }: { item: HandoverItemV
             <div className="font-medium text-danger">Eksik bildirildi</div>
             <div className="mt-0.5">“{item.open_objection.note}”</div>
             <div className="mt-0.5 text-[12px] text-ink-2">
-              {item.open_objection.actor?.name} · <span className="mono">{fmtDateTime(item.open_objection.created_at)}</span> · devredenin düzeltip yeniden teslim etmesi bekleniyor
+              {item.open_objection.actor?.name}, <span className="mono">{fmtDateTime(item.open_objection.created_at)}</span>. Devredenin düzeltip yeniden teslim etmesi bekleniyor.
             </div>
           </div>
         )}
@@ -201,7 +201,7 @@ function ItemSection({ item, blockers, onAction, closed }: { item: HandoverItemV
           {item.history.length > 0 && (
             <div>
               <button type="button" className="text-[12.5px] font-medium text-ink-2 hover:text-ink" onClick={() => setShowHistory((s) => !s)} aria-expanded={showHistory}>
-                {showHistory ? "İşlem geçmişini gizle" : `İşlem geçmişi · ${item.history.length}`}
+                {showHistory ? "İşlem geçmişini gizle" : `İşlem geçmişi (${item.history.length})`}
               </button>
               {showHistory && (
                 <div className="mt-2">
@@ -224,8 +224,8 @@ function BlockerPanel({ blockers }: { blockers: Blocker[] }) {
     byAsset.set(k, [...(byAsset.get(k) ?? []), b]);
   }
   return (
-    <div className="rounded-[8px] border border-warn/30 bg-warn-tint px-4 py-3">
-      <div className="font-medium text-warn">Paket henüz kapatılamaz · {blockers.length} eksik koşul</div>
+    <div className="border border-warn/30 bg-warn-tint px-4 py-3">
+      <div className="font-medium text-warn">Paket henüz kapatılamaz: {blockers.length} eksik koşul</div>
       <ul className="mt-2 space-y-1.5 text-[13px]">
         {general.map((b, i) => (
           <li key={`g${i}`}>{b.message}</li>
@@ -339,7 +339,7 @@ export default function HandoverDetailPage({ params }: { params: Promise<{ id: s
         )}
 
         {/* Sorumluluk zinciri: devreden → devralan */}
-        <section className="rounded-[8px] border border-line bg-surface">
+        <section className="border border-line-strong bg-surface">
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_120px_1fr]">
             <div className="px-4 py-3">
               <div className="text-[12px] text-ink-2">Devreden</div>

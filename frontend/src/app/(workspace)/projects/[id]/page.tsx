@@ -58,11 +58,11 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         {p.description && <p className="max-w-3xl text-ink-2">{p.description}</p>}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0 space-y-4">
-            <Panel title={`Projenin varlıkları · ${p.assets.length}`} flush>
+            <Panel title={`Projenin varlıkları (${p.assets.length})`} flush>
               <AssetTable rows={p.assets} empty="Bu projeye ana proje olarak bağlı varlık yok." />
             </Panel>
             {p.linked_assets.length > 0 && (
-              <Panel title={`Başka projeden kullanılan varlıklar · ${p.linked_assets.length}`} flush>
+              <Panel title={`Başka projeden kullanılan varlıklar (${p.linked_assets.length})`} flush>
                 <AssetTable rows={p.linked_assets} empty="" extra={{ head: "Ana proje", cell: (a) => <Link className="link text-[12.5px]" href={`/projects/${a.project.id}`}>{a.project.name}</Link> }} />
               </Panel>
             )}

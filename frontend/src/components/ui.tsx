@@ -100,7 +100,7 @@ export function HandoverStatusTag({ status, overdue, overdueDays }: { status: "o
   if (overdue)
     return (
       <Status tone="danger" strong>
-        Gecikmiş{overdueDays ? ` · ${overdueDays} gün` : ""}
+        Gecikmiş{overdueDays ? `, ${overdueDays} gün` : ""}
       </Status>
     );
   return <Status tone="info">Açık</Status>;
@@ -168,14 +168,14 @@ export function Code({ children }: { children: ReactNode }) {
 
 export function Panel({ title, actions, children, className, flush }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; flush?: boolean }) {
   return (
-    <section className={cx("rounded-[8px] border border-line bg-surface", className)}>
+    <section className={cx("border-t border-ink", className)}>
       {(title || actions) && (
-        <header className="flex min-h-11 items-center gap-3 border-b border-line px-4 py-2">
-          <h2 className="text-[14px] font-semibold">{title}</h2>
+        <header className="flex min-h-10 items-baseline gap-3 pb-2 pt-2.5">
+          <h2 className="text-[15px] font-semibold">{title}</h2>
           <div className="ml-auto flex items-center gap-2">{actions}</div>
         </header>
       )}
-      <div className={flush ? "" : "p-4"}>{children}</div>
+      <div className={flush ? "" : "pb-1 pt-1"}>{children}</div>
     </section>
   );
 }
@@ -229,7 +229,7 @@ export function SkeletonBlock({ lines = 4 }: { lines?: number }) {
 
 export function Empty({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
       <p className="text-ink-2">{title}</p>
       {action}
     </div>
@@ -331,7 +331,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
         aria-label={title}
         onMouseDown={(e) => e.stopPropagation()}
         className={cx(
-          "flex max-h-[92vh] w-full flex-col rounded-t-[8px] bg-surface shadow-[0_8px_24px_rgb(32_36_33/.10)] sm:rounded-[8px]",
+          "flex max-h-[92vh] w-full flex-col rounded-t-[6px] border border-line-strong bg-surface shadow-[0_12px_32px_rgb(23_41_35/.16)] sm:rounded-[6px]",
           wide ? "sm:max-w-[640px]" : "sm:max-w-[520px]",
         )}
       >

@@ -154,7 +154,7 @@ def close_handover(handover_id: int, ctx: Ctx = Depends(current_ctx), db: Sessio
 def report(handover_id: int, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
     h = svc.get_visible(db, ctx, handover_id)
     audit.record(db, org_id=ctx.org_id, actor=ctx.user, action="handover.report", target_type="handover",
-                 target_id=h.id, target_label=f"{h.code} · {h.title}", handover_id=h.id)
+                 target_id=h.id, target_label=f"{h.code} {h.title}", handover_id=h.id)
     db.commit()
     detail = _detail(db, ctx, h)
     timeline = [e for e in detail["timeline"] if e["action"] != "handover.report"]

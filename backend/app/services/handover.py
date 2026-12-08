@@ -177,7 +177,7 @@ def create(db: Session, ctx: Ctx, data: CreateInput) -> Handover:
             raise ApiError(
                 422,
                 "owner_mismatch",
-                f"{asset.code} · {asset.name} varlığının birincil sorumlusu devreden kişi değil.",
+                f"{asset.code} {asset.name} varlığının birincil sorumlusu devreden kişi değil.",
                 asset_id=asset.id,
             )
         open_item = db.scalar(select(HandoverItem).where(HandoverItem.asset_id == asset.id, HandoverItem.is_open))
@@ -185,7 +185,7 @@ def create(db: Session, ctx: Ctx, data: CreateInput) -> Handover:
             raise ApiError(
                 409,
                 "asset_in_open_handover",
-                f"{asset.code} · {asset.name} başka bir açık devir paketinde ({open_item.handover.code}).",
+                f"{asset.code} {asset.name} başka bir açık devir paketinde ({open_item.handover.code}).",
                 asset_id=asset.id,
             )
         assets.append(asset)
@@ -223,7 +223,7 @@ def create(db: Session, ctx: Ctx, data: CreateInput) -> Handover:
         action="handover.created",
         target_type="handover",
         target_id=h.id,
-        target_label=f"{h.code} · {h.title}",
+        target_label=f"{h.code} {h.title}",
         detail=(
             f"{people[data.from_user_id].display_name} → {people[data.to_user_id].display_name}; "
             f"{len(assets)} varlık; son tarih {data.due_date.strftime('%d.%m.%Y')}"
@@ -256,7 +256,7 @@ def _deny(ctx: Ctx, h: Handover, item: HandoverItem, action: str, message: str) 
         action="item.action_denied",
         target_type="handover_item",
         target_id=item.id,
-        target_label=f"{h.code} · {item.asset.name}",
+        target_label=f"{h.code} {item.asset.name}",
         outcome="denied",
         detail=f"İstenen işlem: {action}. {message}",
         handover_id=h.id,
@@ -300,7 +300,7 @@ def _escalate_if_high(db: Session, ctx: Ctx, h: Handover, item: HandoverItem, ca
             action="item.auditor_required",
             target_type="handover_item",
             target_id=item.id,
-            target_label=f"{h.code} · {item.asset.name}",
+            target_label=f"{h.code} {item.asset.name}",
             detail=item.requires_auditor_reason,
             handover_id=h.id,
             asset_id=item.asset_id,
@@ -332,7 +332,7 @@ def _maybe_approve(db: Session, ctx: Ctx, h: Handover, item: HandoverItem) -> No
             action="item.approved",
             target_type="handover_item",
             target_id=item.id,
-            target_label=f"{h.code} · {item.asset.name}",
+            target_label=f"{h.code} {item.asset.name}",
             detail=f"Revizyon {item.revision}: tüm zorunlu kontroller tamamlandı.",
             handover_id=h.id,
             asset_id=item.asset_id,
@@ -363,7 +363,7 @@ def perform(db: Session, ctx: Ctx, handover_id: int, item_id: int, action: str, 
         raise ApiError(409, "handover_closed", "Kapalı paket üzerinde değişiklik yapılamaz.")
 
     act = active_approvals(item)
-    label = f"{h.code} · {item.asset.name}"
+    label = f"{h.code} {item.asset.name}"
     common = dict(org_id=ctx.org_id, actor=ctx.user, target_type="handover_item", target_id=item.id,
                   target_label=label, handover_id=h.id, asset_id=item.asset_id)
     admins = notify.role_user_ids(db, ctx.org_id, "admin")
@@ -473,7 +473,7 @@ def blockers(db: Session, h: Handover) -> list[dict]:
                     "message": "Devralan kişinin kurum üyeliği aktif değil."})
     for item in h.items:
         act = active_approvals(item)
-        base = {"item_id": item.id, "asset": f"{item.asset.code} · {item.asset.name}"}
+        base = {"item_id": item.id, "asset": f"{item.asset.code} {item.asset.name}"}
         if item.status == "missing":
             objection = act.get("objection")
             out.append({**base, "code": "objection_open",
@@ -507,7 +507,7 @@ def close(db: Session, ctx: Ctx, handover_id: int) -> Handover:
         db.rollback()
         audit.record_separately(
             org_id=ctx.org_id, actor=ctx.user, action="handover.close_blocked", target_type="handover",
-            target_id=h.id, target_label=f"{h.code} · {h.title}", outcome="blocked",
+            target_id=h.id, target_label=f"{h.code} {h.title}", outcome="blocked",
             detail="; ".join(f"{b['asset'] or 'Paket'}: {b['message']}" for b in found), handover_id=h.id,
         )
         raise ApiError(409, "close_blocked", "Paket kapatılamaz: zorunlu kontroller tamamlanmadı.", blockers=found)
@@ -530,7 +530,7 @@ def close(db: Session, ctx: Ctx, handover_id: int) -> Handover:
         item.asset.last_verified_at = stamp.date()
         item.is_open = False
         audit.record(db, org_id=ctx.org_id, actor=ctx.user, action="asset.owner_changed", target_type="asset",
-                     target_id=item.asset_id, target_label=f"{item.asset.code} · {item.asset.name}",
+                     target_id=item.asset_id, target_label=f"{item.asset.code} {item.asset.name}",
                      detail=f"{h.from_user.display_name} → {h.to_user.display_name} ({h.code})",
                      handover_id=h.id, asset_id=item.asset_id)
     h.status = "closed"
@@ -538,7 +538,7 @@ def close(db: Session, ctx: Ctx, handover_id: int) -> Handover:
     h.closed_by_id = ctx.user.id
     h.version += 1
     audit.record(db, org_id=ctx.org_id, actor=ctx.user, action="handover.closed", target_type="handover",
-                 target_id=h.id, target_label=f"{h.code} · {h.title}",
+                 target_id=h.id, target_label=f"{h.code} {h.title}",
                  detail=f"{len(h.items)} varlığın birincil sorumluluğu {h.to_user.display_name} kişisine aktarıldı.",
                  handover_id=h.id)
     notify.push(db, org_id=ctx.org_id, user_ids={h.from_user_id, h.to_user_id} | notify.role_user_ids(db, ctx.org_id, "auditor"),

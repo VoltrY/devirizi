@@ -9,19 +9,19 @@ import { Page, PageHeader } from "@/components/Shell";
 import { useMe } from "@/components/session";
 import { ButtonLink, Code, Empty, ErrorState, HandoverStatusTag, Panel, PersonLink, Progress, RiskTag, SkeletonBlock, SkeletonRows, TableWrap, cx } from "@/components/ui";
 
-function Stat({ label, value, href, tone }: { label: string; value: number; href: string; tone?: "danger" }) {
+function Count({ n, of, tone }: { n: number; of?: string; tone?: "danger" }) {
   return (
-    <Link href={href} className="group flex flex-col gap-1 px-4 py-3 hover:bg-muted">
-      <span className="text-[12px] text-ink-2">{label}</span>
-      <span className={cx("num text-[24px] font-semibold leading-7", tone === "danger" && value > 0 ? "text-danger" : "text-ink")}>{value}</span>
-    </Link>
+    <span className="ml-2 text-[13px] font-normal text-ink-2">
+      <span className={cx("num font-semibold", tone === "danger" && n > 0 ? "text-danger" : "text-ink")}>{n}</span>
+      {of && <> {of}</>}
+    </span>
   );
 }
 
 export default function OverviewPage() {
   const me = useMe();
   const router = useRouter();
-  const { data, error, loading, reload } = useApi<Dashboard>("/dashboard");
+  const { data, error, reload } = useApi<Dashboard>("/dashboard");
 
   return (
     <>
@@ -38,27 +38,18 @@ export default function OverviewPage() {
           </Panel>
         ) : (
           <>
-            <section className="grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-line bg-line md:grid-cols-4 [&>*]:bg-surface">
-              {loading && !data ? (
-                Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="space-y-2 px-4 py-4">
-                    <div className="skel w-1/2" />
-                    <div className="skel h-5 w-1/4" />
-                  </div>
-                ))
-              ) : data ? (
-                <>
-                  <Stat label="Toplam dijital varlık" value={data.counts.assets} href="/assets" />
-                  <Stat label="Açık devir paketi" value={data.counts.open_handovers} href="/handovers?status=open" />
-                  <Stat label="Gecikmiş devir" value={data.counts.overdue_handovers} href="/handovers?status=overdue" tone="danger" />
-                  <Stat label="Yüksek riskli varlık" value={data.counts.high_risk_assets} href="/assets?risk=high" tone="danger" />
-                </>
-              ) : null}
-            </section>
-
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-              <div className="min-w-0 space-y-4">
-                <Panel title="Devam eden devirler" actions={<Link href="/handovers" className="text-[12.5px] text-ink-2 hover:text-ink">Tümü</Link>} flush>
+            <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <div className="min-w-0 space-y-8">
+                <Panel
+                  title={
+                    <>
+                      Devam eden devirler
+                      {data && <Count n={data.counts.open_handovers} of={data.counts.overdue_handovers > 0 ? `açık, ${data.counts.overdue_handovers} tanesi gecikmiş` : "açık"} />}
+                    </>
+                  }
+                  actions={<Link href="/handovers" className="link whitespace-nowrap text-[12.5px] text-ink-2">Tüm paketler</Link>}
+                  flush
+                >
                   {!data ? (
                     <SkeletonRows rows={2} cols={5} />
                   ) : data.open_handovers.length === 0 ? (
@@ -104,7 +95,16 @@ export default function OverviewPage() {
                   )}
                 </Panel>
 
-                <Panel title="Dikkat gerektiren varlıklar" actions={<Link href="/assets?risk=high" className="text-[12.5px] text-ink-2 hover:text-ink">Yüksek riskliler</Link>} flush>
+                <Panel
+                  title={
+                    <>
+                      Dikkat gerektiren varlıklar
+                      {data && <Count n={data.counts.high_risk_assets} of={`yüksek riskli, toplam ${data.counts.assets} varlık`} tone="danger" />}
+                    </>
+                  }
+                  actions={<Link href="/assets?risk=high" className="link whitespace-nowrap text-[12.5px] text-ink-2">Yüksek riskliler</Link>}
+                  flush
+                >
                   {!data ? (
                     <SkeletonRows rows={4} cols={4} />
                   ) : data.attention_assets.length === 0 ? (
@@ -137,7 +137,7 @@ export default function OverviewPage() {
                                 {a.risk.factors
                                   .filter((f) => f.applies)
                                   .map((f) => f.label)
-                                  .join(" · ")}
+                                  .join("; ")}
                               </td>
                             </tr>
                           ))}
@@ -148,24 +148,24 @@ export default function OverviewPage() {
                 </Panel>
               </div>
 
-              <div className="min-w-0 space-y-4">
+              <div className="min-w-0 space-y-8">
                 <Panel title="Sıranızdaki işlemler" flush>
                   {!data ? (
                     <SkeletonBlock lines={3} />
                   ) : data.my_queue.length === 0 ? (
-                    <p className="px-4 py-4 text-ink-2">Şu an sizden beklenen bir kontrol yok.</p>
+                    <p className="py-3 text-ink-2">Size atanmış bekleyen teslim, doğrulama veya onay yok.</p>
                   ) : (
                     <ul className="divide-y divide-line">
                       {data.my_queue.map((q) => (
                         <li key={`${q.handover.id}-${q.item_id}`}>
-                          <Link href={`/handovers/${q.handover.id}#item-${q.item_id}`} className="block px-4 py-2.5 hover:bg-muted">
+                          <Link href={`/handovers/${q.handover.id}#item-${q.item_id}`} className="block py-2.5 hover:bg-muted">
                             <div className="flex items-baseline justify-between gap-2">
                               <span className="font-medium">{q.asset.name}</span>
                               <Code>{q.handover.code}</Code>
                             </div>
                             <div className="mt-0.5 text-[12.5px] text-ink-2">
                               Beklenen: {q.actions.map((a) => ACTION_SHORT[a]).join(", ")}
-                              {q.overdue && <span className="text-danger"> · son tarih geçti</span>}
+                              {q.overdue && <span className="block text-danger">Son tarih geçti</span>}
                             </div>
                           </Link>
                         </li>
@@ -179,7 +179,7 @@ export default function OverviewPage() {
                     <ul className="divide-y divide-line">
                       {data.waiting_approvals.map((w, i) => (
                         <li key={i}>
-                          <Link href={`/handovers/${w.handover.id}`} className="block px-4 py-2.5 hover:bg-muted">
+                          <Link href={`/handovers/${w.handover.id}`} className="block py-2.5 hover:bg-muted">
                             <div className="flex items-baseline justify-between gap-2">
                               <span className="font-medium">{w.asset.name}</span>
                               <Code>{w.handover.code}</Code>
@@ -196,12 +196,12 @@ export default function OverviewPage() {
                   {!data ? (
                     <SkeletonBlock lines={2} />
                   ) : data.upcoming.length === 0 ? (
-                    <p className="px-4 py-4 text-ink-2">Önümüzdeki 14 gün içinde son tarihi olan paket yok.</p>
+                    <p className="py-3 text-ink-2">Önümüzdeki 14 gün içinde son tarihi olan paket yok.</p>
                   ) : (
                     <ul className="divide-y divide-line">
                       {data.upcoming.map((h) => (
                         <li key={h.id}>
-                          <Link href={`/handovers/${h.id}`} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted">
+                          <Link href={`/handovers/${h.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:bg-muted">
                             <span className="min-w-0">
                               <span className="block truncate font-medium">{h.title}</span>
                               <Code>{h.code}</Code>

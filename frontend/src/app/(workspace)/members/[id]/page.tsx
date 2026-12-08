@@ -61,11 +61,11 @@ export default function MemberDetailPage({ params }: { params: Promise<{ id: str
         {!m.active && <Alert tone="warn">Bu üyelik {fmtDate(m.deactivated_at)} tarihinde pasifleştirildi. Kişi kurum adına işlem yapamaz; sorumlu olduğu varlıklar devredilmeli.</Alert>}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0 space-y-4">
-            <Panel title={`Birincil sorumlu olduğu varlıklar · ${primary.length}`} flush>
+            <Panel title={`Birincil sorumlu olduğu varlıklar (${primary.length})`} flush>
               <AssetTable rows={primary} empty="Birincil sorumlu olduğu varlık yok." extra={{ head: "Başlangıç", cell: (a) => <Code>{fmtDate((a as (typeof primary)[number]).since)}</Code> }} />
             </Panel>
             {secondary.length > 0 && (
-              <Panel title={`İkinci sorumlu olduğu varlıklar · ${secondary.length}`} flush>
+              <Panel title={`İkinci sorumlu olduğu varlıklar (${secondary.length})`} flush>
                 <AssetTable rows={secondary} empty="" />
               </Panel>
             )}
@@ -84,7 +84,7 @@ export default function MemberDetailPage({ params }: { params: Promise<{ id: str
                   ["Rol", m.role_label],
                   ["Unvan", m.title || "—"],
                   ["Katılım", <span key="j" className="mono">{fmtDate(m.joined_at)}</span>],
-                  ["Durum", m.active ? "Aktif" : `Pasif · ${fmtDate(m.deactivated_at)}`],
+                  ["Durum", m.active ? "Aktif" : `Pasif (${fmtDate(m.deactivated_at)} tarihinden beri)`],
                 ]}
               />
             </Panel>
@@ -117,8 +117,11 @@ export default function MemberDetailPage({ params }: { params: Promise<{ id: str
                       <Link href={`/assets/${o.asset.id}`} className="link">
                         {o.asset.name}
                       </Link>
-                      <div className="mono text-ink-2">
-                        {fmtDate(o.from)} – {fmtDate(o.until)} · {o.kind === "primary" ? "birincil" : "ikinci"}
+                      <div className="text-[12.5px] text-ink-2">
+                        <span className="mono">
+                          {fmtDate(o.from)} – {fmtDate(o.until)}
+                        </span>
+                        , {o.kind === "primary" ? "birincil sorumlu" : "ikinci sorumlu"}
                       </div>
                       {o.reason && <div className="text-[12px] text-ink-2">{o.reason}</div>}
                     </li>
