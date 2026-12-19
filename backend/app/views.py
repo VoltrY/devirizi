@@ -14,11 +14,19 @@ from .models import (
     Handover,
     HandoverItem,
     Project,
+    ProjectEntry,
     RoleMembership,
     User,
 )
 from .services import audit as audit_svc
-from .services.handover import APPROVAL_LABELS, STATE_LABELS, active_approvals, is_overdue
+from .services.handover import (
+    APPROVAL_LABELS,
+    STATE_LABELS,
+    active_approvals,
+    is_overdue,
+    item_label,
+    required_checks,
+)
 from .services.risk import RiskContext
 
 KIND_LABELS = {
@@ -31,10 +39,24 @@ KIND_LABELS = {
     "service": "Servis paneli",
 }
 ROLE_LABELS = {
-    "admin": "Organizasyon yöneticisi",
+    "admin": "Kurum yöneticisi",
+    "manager": "Proje yöneticisi",
     "it": "BT sorumlusu",
     "auditor": "Danışman / denetçi",
     "member": "Ekip üyesi",
+}
+PHASE_LABELS = {
+    "planning": "Planlama",
+    "development": "Geliştirme",
+    "testing": "Test",
+    "live": "Yayında",
+    "closing": "Kapanış",
+}
+ENTRY_KIND_LABELS = {
+    "task": "Açık iş",
+    "decision": "Karar notu",
+    "deadline": "Kritik tarih",
+    "link": "Doküman bağlantısı",
 }
 
 
@@ -73,7 +95,8 @@ class OrgIndex:
                 self.secondary[own.asset_id].append(own.user)
         self.open_items: dict[int, tuple[HandoverItem, Handover]] = {}
         for item, h in db.execute(
-            select(HandoverItem, Handover).join(Handover).where(Handover.org_id == org_id, HandoverItem.is_open)
+            select(HandoverItem, Handover).join(Handover).where(
+                Handover.org_id == org_id, HandoverItem.is_open, HandoverItem.asset_id.is_not(None))
         ).all():
             self.open_items[item.asset_id] = (item, h)
         self.risk = RiskContext(db, org_id, today)
@@ -101,6 +124,7 @@ class OrgIndex:
             "secondary_owners": [self.member_ref(u) for u in self.secondary.get(a.id, [])],
             "privileged": a.privileged,
             "last_verified_at": iso(a.last_verified_at),
+            "renewal_date": iso(a.renewal_date),
             "risk": r.as_dict(),
             "active_handover": (
                 {
@@ -116,17 +140,37 @@ class OrgIndex:
         }
 
 
-def project_row(p: Project, asset_count: int, open_handovers: int, lead: User | None) -> dict:
+def project_row(p: Project, asset_count: int, open_handovers: int) -> dict:
+    open_tasks = sum(1 for e in p.entries if e.kind == "task" and not e.done)
+    deadlines = sorted(e.due_date for e in p.entries if e.kind == "deadline" and e.due_date)
     return {
         "id": p.id,
         "code": p.code,
         "name": p.name,
         "description": p.description,
         "status": p.status,
-        "lead": user_ref(lead),
+        "phase": p.phase,
+        "phase_label": PHASE_LABELS[p.phase],
+        "lead": user_ref(p.lead),
         "asset_count": asset_count,
         "open_handover_count": open_handovers,
+        "open_task_count": open_tasks,
+        "next_deadline": iso(deadlines[0]) if deadlines else None,
         "updated_at": iso(p.updated_at),
+    }
+
+
+def entry_view(e: ProjectEntry) -> dict:
+    return {
+        "id": e.id,
+        "kind": e.kind,
+        "kind_label": ENTRY_KIND_LABELS[e.kind],
+        "title": e.title,
+        "body": e.body,
+        "url": e.url,
+        "due_date": iso(e.due_date),
+        "done": e.done,
+        "updated_at": iso(e.updated_at),
     }
 
 
@@ -169,9 +213,10 @@ def approval_view(a) -> dict:
 
 def item_view(item: HandoverItem, idx: OrgIndex) -> dict:
     act = active_approvals(item)
+    needed = required_checks(item)
     checks = []
     for kind in ("delivery", "acceptance", "it_removal", "auditor"):
-        if kind == "auditor" and not item.requires_auditor:
+        if kind not in needed:
             continue
         a = act.get(kind)
         checks.append(
@@ -185,18 +230,33 @@ def item_view(item: HandoverItem, idx: OrgIndex) -> dict:
             }
         )
     objection = act.get("objection")
+    delivery = act.get("delivery")
+    project = item.project
     return {
         "id": item.id,
+        "type": "asset" if item.asset_id is not None else "project",
+        "label": item_label(item),
         "status": item.status,
         "status_label": STATE_LABELS[item.status],
         "revision": item.revision,
         "requires_auditor": item.requires_auditor,
         "requires_auditor_reason": item.requires_auditor_reason,
         "requires_auditor_since": iso(item.requires_auditor_since),
-        "asset": idx.asset_row(item.asset),
+        "asset": idx.asset_row(item.asset) if item.asset is not None else None,
+        "project": {"id": project.id, "code": project.code, "name": project.name,
+                    "lead": user_ref(project.lead)} if project is not None else None,
+        "snapshot": snapshot_view(delivery.snapshot) if delivery is not None and delivery.snapshot else None,
         "checks": checks,
         "open_objection": approval_view(objection) if objection else None,
         "history": [approval_view(a) for a in item.approvals],
+    }
+
+
+def snapshot_view(snap: dict) -> dict:
+    return {
+        "phase_label": PHASE_LABELS.get(snap.get("phase"), snap.get("phase")),
+        "lead": snap.get("lead"),
+        "entries": [{**e, "kind_label": ENTRY_KIND_LABELS.get(e["kind"], e["kind"])} for e in snap.get("entries", [])],
     }
 
 

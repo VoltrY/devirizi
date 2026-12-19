@@ -17,6 +17,10 @@ ACTION_LABELS: dict[str, str] = {
     "member.reactivated": "Üyeliği yeniden etkinleştirdi",
     "project.created": "Proje oluşturdu",
     "project.updated": "Projeyi güncelledi",
+    "project.entry_added": "Proje bilgisi ekledi",
+    "project.entry_updated": "Proje bilgisini güncelledi",
+    "project.entry_deleted": "Proje bilgisini sildi",
+    "project.lead_changed": "Proje sorumlusu değişti",
     "asset.created": "Varlık oluşturdu",
     "asset.updated": "Varlığı güncelledi",
     "asset.owner_changed": "Sorumluyu değiştirdi",
@@ -33,6 +37,7 @@ ACTION_LABELS: dict[str, str] = {
     "item.auditor": "Denetçi onayı verdi",
     "item.approved": "Madde onaylandı",
     "item.auditor_required": "Denetçi onayı zorunlu hale geldi",
+    "item.context_changed": "Proje bilgisi değişti, yeniden teslim gerekli",
     "item.action_denied": "Yetkisiz madde işlemi reddedildi",
     "system.seed": "Demo verisi oluşturuldu",
 }

@@ -99,38 +99,9 @@ def sync_overdue(db: Session, org_id: int, today: date) -> int:
     return len(overdue)
 
 
-# --- E-posta adaptörü -------------------------------------------------------------------
+# --- E-posta -------------------------------------------------------------------------
 
-
-class MailAdapter:
-    def send(self, to: str, subject: str, body: str) -> None:  # pragma: no cover - arayüz
-        raise NotImplementedError
-
-
-class OutboxAdapter(MailAdapter):
-    """Yerel test kutusu: her mesaj .eml dosyası olarak yazılır."""
-
-    def __init__(self, directory: str):
-        self.dir = Path(directory)
-
-    def send(self, to: str, subject: str, body: str) -> None:
-        self.dir.mkdir(parents=True, exist_ok=True)
-        msg = _message(to, subject, body)
-        name = f"{len(list(self.dir.glob('*.eml'))) + 1:05d}.eml"
-        (self.dir / name).write_bytes(bytes(msg))
-
-
-class SmtpAdapter(MailAdapter):
-    def send(self, to: str, subject: str, body: str) -> None:
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=5) as smtp:
-            smtp.send_message(_message(to, subject, body))
-
-
-class FailingAdapter(MailAdapter):
-    """Testlerde adaptör arızasını taklit eder."""
-
-    def send(self, to: str, subject: str, body: str) -> None:
-        raise ConnectionError("E-posta servisine ulaşılamadı")
+MAX_EMAIL_ATTEMPTS = 5
 
 
 def _message(to: str, subject: str, body: str) -> EmailMessage:
@@ -138,45 +109,58 @@ def _message(to: str, subject: str, body: str) -> EmailMessage:
     msg["From"] = settings.mail_from
     msg["To"] = to
     msg["Subject"] = subject
-    msg.set_content(body + "\n\n— Devirİzi bildirim servisi. Bu mesaj üçüncü taraf hesaplarda işlem yapmaz.")
+    msg.set_content(body + "\n\nDevirİzi bildirimi. Bu mesaj üçüncü taraf hesaplarda işlem yapmaz.")
     return msg
 
 
-_adapter_override: MailAdapter | None = None
+def write_to_outbox(to: str, subject: str, body: str) -> None:
+    """Yerel test kutusu: her mesaj .eml dosyası olarak yazılır."""
+    directory = Path(settings.outbox_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    name = f"{len(list(directory.glob('*.eml'))) + 1:05d}.eml"
+    (directory / name).write_bytes(bytes(_message(to, subject, body)))
 
 
-def set_adapter(adapter: MailAdapter | None) -> None:
-    global _adapter_override
-    _adapter_override = adapter
+def send_smtp(to: str, subject: str, body: str) -> None:
+    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as smtp:
+        smtp.starttls()
+        if settings.smtp_user:
+            smtp.login(settings.smtp_user, settings.smtp_password)
+        smtp.send_message(_message(to, subject, body))
 
 
-def adapter() -> MailAdapter:
-    if _adapter_override is not None:
-        return _adapter_override
+def send_email(to: str, subject: str, body: str) -> None:
     if settings.mail_adapter == "smtp":
-        return SmtpAdapter()
-    return OutboxAdapter(settings.outbox_dir)
+        send_smtp(to, subject, body)
+    else:
+        write_to_outbox(to, subject, body)
 
 
 def flush_emails(db: Session, limit: int = 50) -> None:
-    """Commit sonrası çağrılır. Hatalar yutulur ve kaydedilir; ana işlem etkilenmez."""
+    """Bekleyen ve daha önce başarısız olan e-postaları gönderir (A-04).
+
+    Commit sonrası çağrılır. Gönderim hatası devir verisini geri almaz; bildirim 'failed' kalır ve
+    sonraki çağrıda en çok MAX_EMAIL_ATTEMPTS kez yeniden denenir.
+    """
     try:
-        pending = db.execute(
+        rows = db.execute(
             select(Notification, User.email)
             .join(User, User.id == Notification.user_id)
-            .where(Notification.email_status == "pending")
+            .where(Notification.email_status.in_(("pending", "failed")),
+                   Notification.email_attempts < MAX_EMAIL_ATTEMPTS)
             .order_by(Notification.id)
             .limit(limit)
         ).all()
-        mail = adapter()
-        for note, email in pending:
+        for note, email in rows:
+            note.email_attempts += 1
             try:
-                mail.send(email, f"[Devirİzi] {note.title}", note.body)
+                send_email(email, f"[Devirİzi] {note.title}", note.body)
                 note.email_status = "sent"
-            except Exception as exc:  # noqa: BLE001 - adaptör hatası ana işlemi etkilemez
-                log.warning("Bildirim e-postası gönderilemedi: %s", exc)
+            except Exception as exc:  # noqa: BLE001 - e-posta hatası ana işlemi etkilemez
+                log.warning("Bildirim e-postası gönderilemedi (bildirim %s, deneme %s): %s",
+                            note.id, note.email_attempts, type(exc).__name__)
                 note.email_status = "failed"
         db.commit()
     except Exception as exc:  # noqa: BLE001
-        log.warning("E-posta kuyruğu işlenemedi: %s", exc)
+        log.warning("E-posta kuyruğu işlenemedi: %s", type(exc).__name__)
         db.rollback()

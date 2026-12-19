@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -34,6 +35,10 @@ FIELD_LABELS = {
     "display_name": "Ad soyad",
     "role": "Rol",
     "code": "Kod",
+    "url": "Bağlantı",
+    "renewal_date": "Yenileme tarihi",
+    "last_verified_at": "Son doğrulama",
+    "phase": "Aşama",
 }
 
 
@@ -61,11 +66,13 @@ def install(app: FastAPI) -> None:
         return JSONResponse({"error": {"code": f"http_{exc.status_code}", "message": message}}, status_code=exc.status_code)
 
     @app.exception_handler(Exception)
-    async def _unexpected(_: Request, exc: Exception):  # pragma: no cover - savunma amaçlı
-        import logging
-
-        logging.getLogger("devirizi").exception("Beklenmeyen hata", exc_info=exc)
+    async def _unexpected(request: Request, exc: Exception):
+        request_id = getattr(request.state, "request_id", "")
+        # Log yalnız istek kimliği ve hata türünü içerir; istek gövdesi, çerez veya parola yazılmaz (K-08)
+        logging.getLogger("devirizi").error("Beklenmeyen hata request_id=%s tür=%s", request_id, type(exc).__name__)
         return JSONResponse(
-            {"error": {"code": "internal_error", "message": "Beklenmeyen bir hata oluştu. İşlem kaydedilmedi."}},
+            {"error": {"code": "internal_error", "request_id": request_id,
+                       "message": f"Beklenmeyen bir hata oluştu, işlem kaydedilmedi. Olay kimliği: {request_id}"}},
             status_code=500,
+            headers={"X-Request-ID": request_id},
         )

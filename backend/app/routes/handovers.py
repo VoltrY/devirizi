@@ -13,7 +13,7 @@ from ..models import AuditEvent, Handover, HandoverItem
 from ..security import Ctx, current_ctx
 from ..services import audit, notify, pdf
 from ..services import handover as svc
-from ..views import OrgIndex, audit_view, handover_summary, item_view, user_ref
+from ..views import PHASE_LABELS, OrgIndex, audit_view, handover_summary, item_view, user_ref
 
 router = APIRouter(prefix="/handovers", tags=["Devir paketleri"])
 
@@ -31,9 +31,13 @@ def allowed_actions(ctx: Ctx, h: Handover, item: HandoverItem) -> list[str]:
         out.append("accept")
     if uid == h.to_user_id and item.status in ("delivered", "approved"):
         out.append("missing")
-    if ctx.role == "it" and uid != h.from_user_id and item.status == "delivered" and "it_removal" not in act:
+    if item.asset_id is None:
+        return out
+    if (ctx.role == "it" and uid != h.from_user_id and item.status == "delivered"
+            and "acceptance" in act and "it_removal" not in act):
         out.append("it_removal")
-    if ctx.role == "auditor" and item.requires_auditor and item.status == "delivered" and "auditor" not in act:
+    if (ctx.role == "auditor" and item.requires_auditor and item.status == "delivered"
+            and {"acceptance", "it_removal"} <= act.keys() and "auditor" not in act):
         out.append("auditor")
     return out
 
@@ -59,6 +63,7 @@ def _detail(db: Session, ctx: Ctx, h: Handover) -> dict:
         "timeline": [audit_view(e) for e in events],
         "my_role": my_role,
         "can_close": ctx.is_admin and h.status == "open",
+        "can_report": ctx.role in ("admin", "auditor"),
     }
 
 
@@ -87,14 +92,21 @@ def list_handovers(
     return out
 
 
-@router.get("/eligible-assets")
+@router.get("/eligible")
 def eligible(from_user_id: int, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
-    if not ctx.is_admin:
-        raise ApiError(403, "forbidden", "Devir paketini yalnızca organizasyon yöneticisi oluşturabilir.")
+    """Yeni paket formu: devredenin devredebileceği varlıklar ve projeler, engelliyse nedeni."""
+    if not ctx.manages_inventory:
+        raise ApiError(403, "forbidden", "Devir paketini kurum yöneticisi veya proje yöneticisi oluşturabilir.")
     if not svc.active_member(db, ctx.org_id, from_user_id):
         raise ApiError(422, "invalid_member", "Devreden bu kurumun aktif üyesi değil.")
     idx = OrgIndex(db, ctx.org_id, svc.today())
-    return [{**idx.asset_row(a), "blocked_reason": reason} for a, reason in svc.eligible_assets(db, ctx.org_id, from_user_id)]
+    return {
+        "assets": [{**idx.asset_row(a), "blocked_reason": reason}
+                   for a, reason in svc.eligible_assets(db, ctx.org_id, from_user_id)],
+        "projects": [{"id": p.id, "code": p.code, "name": p.name, "phase_label": PHASE_LABELS[p.phase],
+                      "is_lead": p.lead_user_id == from_user_id, "blocked_reason": reason}
+                     for p, reason in svc.eligible_projects(db, ctx.org_id, from_user_id)],
+    }
 
 
 class HandoverIn(BaseModel):
@@ -104,6 +116,7 @@ class HandoverIn(BaseModel):
     to_user_id: int
     due_date: date
     asset_ids: list[int] = Field(min_length=1, max_length=50)
+    project_ids: list[int] = Field(default_factory=list, max_length=10)
 
 
 @router.post("", status_code=201)
@@ -117,13 +130,6 @@ def create_handover(data: HandoverIn, ctx: Ctx = Depends(current_ctx), db: Sessi
 @router.get("/{handover_id}")
 def get_handover(handover_id: int, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
     return _detail(db, ctx, svc.get_visible(db, ctx, handover_id))
-
-
-@router.get("/{handover_id}/closure-check")
-def closure_check(handover_id: int, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
-    h = svc.get_visible(db, ctx, handover_id)
-    found = svc.blockers(db, h)
-    return {"can_close": not found and ctx.is_admin, "blockers": found}
 
 
 class ActionIn(BaseModel):
@@ -153,6 +159,8 @@ def close_handover(handover_id: int, ctx: Ctx = Depends(current_ctx), db: Sessio
 @router.get("/{handover_id}/report")
 def report(handover_id: int, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
     h = svc.get_visible(db, ctx, handover_id)
+    if ctx.role not in ("admin", "auditor"):
+        raise ApiError(403, "forbidden", "Devir raporunu kurum yöneticisi veya denetçi alabilir.")
     audit.record(db, org_id=ctx.org_id, actor=ctx.user, action="handover.report", target_type="handover",
                  target_id=h.id, target_label=f"{h.code} · {h.title}", handover_id=h.id)
     db.commit()

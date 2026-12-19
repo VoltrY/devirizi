@@ -23,13 +23,13 @@ from .models import (
     Approval,
     Asset,
     AssetOwnership,
-    AssetProjectLink,
     AuditEvent,
     Handover,
     HandoverItem,
     Notification,
     Organization,
     Project,
+    ProjectEntry,
     RoleMembership,
     User,
 )
@@ -38,60 +38,90 @@ from .security import hash_password
 DEMO_PASSWORD = "Demo1234!"
 
 TABLES = [
-    "approvals", "handover_items", "asset_ownerships", "asset_project_links", "notifications", "audit_events",
+    "approvals", "handover_items", "asset_ownerships", "project_entries", "notifications", "audit_events",
     "sessions", "handovers", "assets", "account_emails", "projects", "role_memberships", "users", "organizations",
 ]
 
 # (anahtar, ad, e-posta, rol, unvan)
 PEOPLE = [
-    ("deniz", "Deniz Kaya", "deniz@kkyt.example", "admin", "Organizasyon yöneticisi · Yönetim kurulu sekreteri"),
+    ("deniz", "Deniz Kaya", "deniz@kkyt.example", "admin", "Yönetim kurulu sekreteri"),
     ("ece", "Ece Yıldız", "ece@kkyt.example", "member", "2025–2026 dönem başkanı"),
     ("mert", "Mert Aydın", "mert@kkyt.example", "member", "2026–2027 dönem başkanı"),
     ("selin", "Selin Aras", "selin@kkyt.example", "it", "BT sorumlusu"),
     ("can", "Can Erdem", "can@kkyt.example", "auditor", "Akademik danışman"),
-    ("ada", "Ada Yılmaz", "ada@kkyt.example", "member", "Web ve etkinlik ekibi lideri"),
+    ("ada", "Ada Yılmaz", "ada@kkyt.example", "manager", "Web ve etkinlik ekibi lideri"),
 ]
 
+# (kod, ad, açıklama, sorumlu, aşama)
 PROJECTS = [
-    ("PRJ-YON", "Topluluk Yönetimi", "Yönetim kurulu belgeleri, resmi yazışmalar, üyelik ve dönem devri süreçleri.", "deniz"),
-    ("PRJ-WEB", "kkyt.example Web Sitesi", "Topluluk web sitesi, alan adı, barındırma ve yazılım altyapısı.", "ada"),
-    ("PRJ-ETK", "Bahar Hackathonu 2027", "48 saatlik öğrenci hackathonu: kayıt, sponsorluk, jüri ve etkinlik dosyaları.", "ece"),
-    ("PRJ-ILT", "İletişim ve Sosyal Medya", "Sosyal medya hesapları, duyuru listeleri ve görsel kimlik arşivi.", "ece"),
+    ("PRJ-YON", "Topluluk Yönetimi", "Yönetim kurulu belgeleri, resmi yazışmalar, üyelik ve dönem devri süreçleri.", "deniz", "live"),
+    ("PRJ-WEB", "kkyt.example Web Sitesi", "Topluluk web sitesi, alan adı, barındırma ve yazılım altyapısı.", "ada", "development"),
+    ("PRJ-ETK", "Bahar Hackathonu 2027", "48 saatlik öğrenci hackathonu: kayıt, sponsorluk, jüri ve etkinlik dosyaları.", "ece", "planning"),
+    ("PRJ-ILT", "İletişim ve Sosyal Medya", "Sosyal medya hesapları, duyuru listeleri ve görsel kimlik arşivi.", "ece", "live"),
 ]
+
+# (proje, tür, başlık, açıklama, bağlantı, bugünden gün farkı)
+ENTRIES = [
+    ("PRJ-ILT", "task", "Bahar dönemi içerik takvimini hazırla", "Ocak-Mayıs paylaşım planı; etkinlik duyuruları dahil.", "", None),
+    ("PRJ-ILT", "task", "Instagram için iki adımlı doğrulamayı yeni başkanın telefonuna taşı", "", "", None),
+    ("PRJ-ILT", "decision", "Sosyal medya hesaplarında yalnız kurumsal e-posta kullanılacak",
+     "Kişisel e-postayla açılmış hesaplar dönem sonunda erişim sorununa yol açtı. 14.10.2026 yönetim kurulu kararı.", "", None),
+    ("PRJ-ILT", "decision", "Sponsor paylaşımları yönetim kurulu onayından sonra yayımlanır", "", "", None),
+    ("PRJ-ILT", "deadline", "Bahar dönemi tanıtım kampanyası başlangıcı", "", "", 21),
+    ("PRJ-ILT", "link", "Görsel kimlik kılavuzu", "", "https://drive.kkyt.example/tasarim/kimlik-kilavuzu", None),
+    ("PRJ-ILT", "link", "Hesap ve şifre politikası (parolalar burada değil, kurumsal parola yöneticisinde)", "",
+     "https://drive.kkyt.example/yonetim/hesap-politikasi", None),
+    ("PRJ-ETK", "task", "Sponsor sözleşmelerini imzalat", "Üç sponsorla görüşme sürüyor.", "", None),
+    ("PRJ-ETK", "task", "Jüri listesini kesinleştir", "", "", None),
+    ("PRJ-ETK", "decision", "Kayıtlar bilet platformu üzerinden alınacak", "Form ile kayıt geçen yıl mükerrer kayıt üretti.", "", None),
+    ("PRJ-ETK", "deadline", "Hackathon kayıtlarının açılması", "", "", 30),
+    ("PRJ-ETK", "deadline", "Etkinlik tarihi", "", "", 95),
+    ("PRJ-ETK", "link", "Sponsorluk dosyası", "", "https://drive.kkyt.example/sponsorluk/2027", None),
+    ("PRJ-WEB", "task", "Etkinlik sayfası şablonunu tamamla", "", "", None),
+    ("PRJ-WEB", "decision", "Site statik olarak barındırılacak", "Sunucu bakımı için gönüllü bulunamıyor.", "", None),
+    ("PRJ-WEB", "deadline", "Alan adı yenileme", "", "", 40),
+    ("PRJ-WEB", "link", "Kaynak deposu", "", "https://github.com/kkyt-dev/web", None),
+    ("PRJ-YON", "task", "Yeni dönem üye listesini güncelle", "", "", None),
+    ("PRJ-YON", "decision", "Dönem devri Aralık ayının ilk haftasında yapılır", "", "", None),
+    ("PRJ-YON", "link", "Topluluk tüzüğü", "", "https://drive.kkyt.example/yonetim/tuzuk", None),
+]
+
+# Yenileme tarihi olan varlıklar: varlık sırası (1'den) -> bugünden gün farkı
+RENEWALS = {4: 40, 10: 75, 12: 40, 24: 40, 28: 120, 30: 60}
 
 E = "kkyt.example"
-# (ad, tür, platform, tanımlayıcı, proje, hesap e-postası, birincil, ikinciller, ayrıcalıklı, doğrulama yaşı(gün), bağlı projeler)
+# (ad, tür, platform, tanımlayıcı, proje, hesap e-postası, birincil, ikinciller, ayrıcalıklı, doğrulama yaşı (gün))
 ASSETS = [
-    ("Topluluk kurumsal e-posta hesabı", "email", "Google Workspace", f"iletisim@{E}", "PRJ-YON", f"iletisim@{E}", "ece", ["deniz"], True, 20, ["PRJ-ILT"]),
-    ("Instagram hesabı @kkyt.official", "social", "Instagram", "instagram.com/kkyt.official", "PRJ-ILT", f"iletisim@{E}", "ece", [], True, 120, ["PRJ-ETK"]),
-    ("GitHub organizasyonu kkyt-dev", "code", "GitHub", "github.com/kkyt-dev", "PRJ-WEB", f"yazilim@{E}", "ada", ["deniz"], True, 30, []),
-    ("Web alan adı kkyt.example", "domain", "Alan adı kayıt firması", E, "PRJ-WEB", f"yonetim@{E}", "ece", [], True, 200, []),
-    ("Yönetim Drive klasörü", "storage", "Google Drive", "KKYT / Yönetim", "PRJ-YON", f"yonetim@{E}", "ece", ["deniz"], False, 40, []),
-    ("Yönetim kurulu toplantı tutanakları", "document", "Google Docs", "KKYT / Yönetim / Tutanaklar", "PRJ-YON", f"yonetim@{E}", "deniz", ["ece"], False, 15, []),
-    ("Üyelik başvuru formu", "document", "Google Forms", "Üyelik başvurusu 2026–2027", "PRJ-YON", f"iletisim@{E}", "ece", ["mert"], False, 60, []),
-    ("Topluluk tüzüğü ve yönergeler", "document", "Google Docs", "KKYT / Yönetim / Tüzük", "PRJ-YON", None, "deniz", [], False, 100, []),
-    ("Sponsor iletişim klasörü", "storage", "Google Drive", "KKYT / Sponsorluk", "PRJ-ETK", f"yonetim@{E}", "ece", [], False, 95, ["PRJ-YON"]),
-    ("Web sitesi barındırma paneli", "service", "Statik site barındırma", "kkyt-web (üretim)", "PRJ-WEB", f"yazilim@{E}", "ada", ["deniz"], True, 25, []),
-    ("Web sitesi kaynak deposu", "code", "GitHub", "github.com/kkyt-dev/web", "PRJ-WEB", None, "ada", ["mert"], False, 10, []),
-    ("DNS yönetim paneli", "service", "DNS sağlayıcısı", f"{E} bölgesi", "PRJ-WEB", f"yonetim@{E}", "ada", [], True, 150, []),
-    ("Web analitiği hesabı", "service", "Gizlilik odaklı analitik", E, "PRJ-WEB", f"yazilim@{E}", "ada", ["deniz"], False, 45, []),
-    ("Duyuru e-posta listesi", "email", "Google Groups", f"duyuru@{E}", "PRJ-ILT", f"duyuru@{E}", "ece", ["mert"], False, 30, ["PRJ-ETK"]),
-    ("LinkedIn kurum sayfası", "social", "LinkedIn", "linkedin.com/company/kkyt", "PRJ-ILT", f"iletisim@{E}", "ece", ["mert"], True, 50, []),
-    ("X hesabı @kkyt_topluluk", "social", "X", "x.com/kkyt_topluluk", "PRJ-ILT", f"iletisim@{E}", "ece", [], True, 70, []),
-    ("YouTube kanalı", "social", "YouTube", "youtube.com/@kkyt", "PRJ-ILT", f"iletisim@{E}", "mert", ["ece"], True, 20, []),
-    ("Kurumsal kimlik ve logo arşivi", "storage", "Google Drive", "KKYT / Tasarım", "PRJ-ILT", None, "mert", ["ada"], False, 12, []),
-    ("Tasarım ekibi çalışma alanı", "service", "Çevrim içi tasarım aracı", "KKYT Tasarım Ekibi", "PRJ-ILT", f"iletisim@{E}", "mert", [], False, 33, []),
-    ("Discord topluluk sunucusu", "social", "Discord", "KKYT Topluluk", "PRJ-ILT", None, "ece", ["ada"], True, 15, ["PRJ-ETK"]),
-    ("Hackathon Drive klasörü", "storage", "Google Drive", "Bahar Hackathonu 2027", "PRJ-ETK", f"hackathon@{E}", "ece", [], False, 35, []),
-    ("Hackathon kayıt formu", "document", "Google Forms", "Hackathon katılım formu", "PRJ-ETK", f"hackathon@{E}", "ece", [], False, 92, []),
-    ("Hackathon e-posta hesabı", "email", "Google Workspace", f"hackathon@{E}", "PRJ-ETK", f"hackathon@{E}", "mert", ["deniz"], True, 10, []),
-    ("Hackathon alt alan adı", "domain", "DNS kaydı", f"hackathon.{E}", "PRJ-ETK", None, "ada", [], False, 60, ["PRJ-WEB"]),
-    ("Jüri değerlendirme tablosu", "document", "Google Sheets", "Hackathon 2027 / Jüri", "PRJ-ETK", None, "mert", ["can"], False, 8, []),
-    ("Etkinlik takvimi", "document", "Google Calendar", "KKYT Etkinlikleri", "PRJ-YON", f"iletisim@{E}", "deniz", ["mert"], False, 5, ["PRJ-ETK"]),
-    ("Etkinlik fotoğraf arşivi", "storage", "Google Drive", "KKYT / Fotoğraflar", "PRJ-ILT", None, "ece", ["mert"], False, 130, ["PRJ-ETK"]),
-    ("Topluluk sanal sunucusu", "service", "Bulut sağlayıcı", "kkyt-bot-01", "PRJ-WEB", f"yazilim@{E}", "ada", [], True, 100, []),
-    ("Discord bot kaynak deposu", "code", "GitHub", "github.com/kkyt-dev/bot", "PRJ-WEB", None, "ada", ["mert"], False, 20, ["PRJ-ILT"]),
-    ("Etkinlik bilet sistemi hesabı", "service", "Etkinlik bilet platformu", "Bahar Hackathonu 2027", "PRJ-ETK", f"hackathon@{E}", "ece", [], True, 40, []),
+    ("Topluluk kurumsal e-posta hesabı", "email", "Google Workspace", f"iletisim@{E}", "PRJ-YON", f"iletisim@{E}", "ece", ["deniz"], True, 20),
+    ("Instagram hesabı @kkyt.official", "social", "Instagram", "instagram.com/kkyt.official", "PRJ-ILT", f"iletisim@{E}", "ece", [], True, 120),
+    ("GitHub organizasyonu kkyt-dev", "code", "GitHub", "github.com/kkyt-dev", "PRJ-WEB", f"yazilim@{E}", "ada", ["deniz"], True, 30),
+    ("Web alan adı kkyt.example", "domain", "Alan adı kayıt firması", E, "PRJ-WEB", f"yonetim@{E}", "ece", [], True, 200),
+    ("Yönetim Drive klasörü", "storage", "Google Drive", "KKYT / Yönetim", "PRJ-YON", f"yonetim@{E}", "ece", ["deniz"], False, 40),
+    ("Yönetim kurulu toplantı tutanakları", "document", "Google Docs", "KKYT / Yönetim / Tutanaklar", "PRJ-YON", f"yonetim@{E}", "deniz", ["ece"], False, 15),
+    ("Üyelik başvuru formu", "document", "Google Forms", "Üyelik başvurusu 2026–2027", "PRJ-YON", f"iletisim@{E}", "ece", ["mert"], False, 60),
+    ("Topluluk tüzüğü ve yönergeler", "document", "Google Docs", "KKYT / Yönetim / Tüzük", "PRJ-YON", None, "deniz", [], False, 100),
+    ("Sponsor iletişim klasörü", "storage", "Google Drive", "KKYT / Sponsorluk", "PRJ-ETK", f"yonetim@{E}", "ece", [], False, 95),
+    ("Web sitesi barındırma paneli", "service", "Statik site barındırma", "kkyt-web (üretim)", "PRJ-WEB", f"yazilim@{E}", "ada", ["deniz"], True, 25),
+    ("Web sitesi kaynak deposu", "code", "GitHub", "github.com/kkyt-dev/web", "PRJ-WEB", None, "ada", ["mert"], False, 10),
+    ("DNS yönetim paneli", "service", "DNS sağlayıcısı", f"{E} bölgesi", "PRJ-WEB", f"yonetim@{E}", "ada", [], True, 150),
+    ("Web analitiği hesabı", "service", "Gizlilik odaklı analitik", E, "PRJ-WEB", f"yazilim@{E}", "ada", ["deniz"], False, 45),
+    ("Duyuru e-posta listesi", "email", "Google Groups", f"duyuru@{E}", "PRJ-ILT", f"duyuru@{E}", "ece", ["mert"], False, 30),
+    ("LinkedIn kurum sayfası", "social", "LinkedIn", "linkedin.com/company/kkyt", "PRJ-ILT", f"iletisim@{E}", "ece", ["mert"], True, 50),
+    ("X hesabı @kkyt_topluluk", "social", "X", "x.com/kkyt_topluluk", "PRJ-ILT", f"iletisim@{E}", "ece", [], True, 70),
+    ("YouTube kanalı", "social", "YouTube", "youtube.com/@kkyt", "PRJ-ILT", f"iletisim@{E}", "mert", ["ece"], True, 20),
+    ("Kurumsal kimlik ve logo arşivi", "storage", "Google Drive", "KKYT / Tasarım", "PRJ-ILT", None, "mert", ["ada"], False, 12),
+    ("Tasarım ekibi çalışma alanı", "service", "Çevrim içi tasarım aracı", "KKYT Tasarım Ekibi", "PRJ-ILT", f"iletisim@{E}", "mert", [], False, 33),
+    ("Discord topluluk sunucusu", "social", "Discord", "KKYT Topluluk", "PRJ-ILT", None, "ece", ["ada"], True, 15),
+    ("Hackathon Drive klasörü", "storage", "Google Drive", "Bahar Hackathonu 2027", "PRJ-ETK", f"hackathon@{E}", "ece", [], False, 35),
+    ("Hackathon kayıt formu", "document", "Google Forms", "Hackathon katılım formu", "PRJ-ETK", f"hackathon@{E}", "ece", [], False, 92),
+    ("Hackathon e-posta hesabı", "email", "Google Workspace", f"hackathon@{E}", "PRJ-ETK", f"hackathon@{E}", "mert", ["deniz"], True, 10),
+    ("Hackathon alt alan adı", "domain", "DNS kaydı", f"hackathon.{E}", "PRJ-ETK", None, "ada", [], False, 60),
+    ("Jüri değerlendirme tablosu", "document", "Google Sheets", "Hackathon 2027 / Jüri", "PRJ-ETK", None, "mert", ["can"], False, 8),
+    ("Etkinlik takvimi", "document", "Google Calendar", "KKYT Etkinlikleri", "PRJ-YON", f"iletisim@{E}", "deniz", ["mert"], False, 5),
+    ("Etkinlik fotoğraf arşivi", "storage", "Google Drive", "KKYT / Fotoğraflar", "PRJ-ILT", None, "ece", ["mert"], False, 130),
+    ("Topluluk sanal sunucusu", "service", "Bulut sağlayıcı", "kkyt-bot-01", "PRJ-WEB", f"yazilim@{E}", "ada", [], True, 100),
+    ("Discord bot kaynak deposu", "code", "GitHub", "github.com/kkyt-dev/bot", "PRJ-WEB", None, "ada", ["mert"], False, 20),
+    ("Etkinlik bilet sistemi hesabı", "service", "Etkinlik bilet platformu", "Bahar Hackathonu 2027", "PRJ-ETK", f"hackathon@{E}", "ece", [], True, 40),
 ]
 
 
@@ -128,17 +158,23 @@ def seed(db: Session) -> None:
         users[key] = u
         db.add(RoleMembership(org_id=org.id, user_id=u.id, role=role, title=title, joined_at=at(380)))
     projects: dict[str, Project] = {}
-    for code, name, desc, lead in PROJECTS:
-        p = Project(org_id=org.id, code=code, name=name, description=desc, lead_user_id=users[lead].id, created_at=at(360))
+    for code, name, desc, lead, phase in PROJECTS:
+        p = Project(org_id=org.id, code=code, name=name, description=desc, lead_user_id=users[lead].id, phase=phase,
+                    created_at=at(360))
         db.add(p)
         projects[code] = p
     db.flush()
+    for code, kind, title, body, url, days in ENTRIES:
+        lead = projects[code].lead_user_id
+        db.add(ProjectEntry(org_id=org.id, project_id=projects[code].id, kind=kind, title=title, body=body, url=url,
+                            due_date=today + timedelta(days=days) if days is not None else None,
+                            created_by_id=lead, created_at=at(30)))
 
     emails: dict[str, AccountEmail] = {}
     labels = {"iletisim": "Genel iletişim", "yonetim": "Yönetim kurulu", "yazilim": "Yazılım ekibi",
               "duyuru": "Duyuru listesi", "hackathon": "Hackathon ekibi"}
     assets: list[Asset] = []
-    for idx, (name, kind, platform, ident, proj, mail, primary, secondary, priv, age, links) in enumerate(ASSETS, 1):
+    for idx, (name, kind, platform, ident, proj, mail, primary, secondary, priv, age) in enumerate(ASSETS, 1):
         mail_id = None
         if mail:
             if mail not in emails:
@@ -149,6 +185,7 @@ def seed(db: Session) -> None:
         a = Asset(org_id=org.id, code=f"VRL-{idx:04d}", name=name, kind=kind, platform=platform, identifier=ident,
                   project_id=projects[proj].id, account_email_id=mail_id, privileged=priv,
                   last_verified_at=today - timedelta(days=age), created_at=at(350 - idx),
+                  renewal_date=today + timedelta(days=RENEWALS[idx]) if idx in RENEWALS else None,
                   notes="Parola ve erişim anahtarı Devirİzi'de tutulmaz; erişim platformun kendi yönetim panelinden verilir.")
         db.add(a)
         db.flush()
@@ -156,8 +193,6 @@ def seed(db: Session) -> None:
         db.add(AssetOwnership(org_id=org.id, asset_id=a.id, user_id=users[primary].id, kind="primary", valid_from=at(300)))
         for s in secondary:
             db.add(AssetOwnership(org_id=org.id, asset_id=a.id, user_id=users[s].id, kind="secondary", valid_from=at(280)))
-        for link in links:
-            db.add(AssetProjectLink(org_id=org.id, asset_id=a.id, project_id=projects[link].id))
 
     # Geçmiş sorumluluklar (önceki dönem devirleri)
     db.add(AssetOwnership(org_id=org.id, asset_id=assets[1].id, user_id=users["deniz"].id, kind="primary",
@@ -180,7 +215,7 @@ def seed(db: Session) -> None:
                             email_status="sent", dedupe_key=dedupe))
 
     ev(at(400), None, "system.seed", "organization", org.id, org.name,
-       "Sentetik demo verisi: 6 kullanıcı, 4 proje, 30 varlık. Gerçek hesap veya kişi verisi içermez.")
+       "Sentetik demo verisi: 6 kullanıcı, 4 proje, 30 varlık, 2 devir paketi. Gerçek hesap veya kişi verisi içermez.")
 
     # --- Senaryo 2: gecikmiş paket (Hackathon dosya ve hesap devri) ------------------------
     d, ece, ada, selin, mert = users["deniz"], users["ece"], users["ada"], users["selin"], users["mert"]
@@ -226,12 +261,13 @@ def seed(db: Session) -> None:
          "“Bahar Hackathonu dosya ve hesap devri”: Ece Yıldız → Ada Yılmaz. 3 varlık.", h2, read=True)
     note(at(9, 11, 5), selin, "pending_approval", f"{drive.name} için onayınız bekleniyor",
          f"{h2.code}: Ece Yıldız teslim beyanı verdi (revizyon 1).", h2)
-    note(at(7, 16, 40), ece, "missing", f"{ticket.name} için eksik bildirildi", f"{h2.code}: Ada Yılmaz — “{objection}”", h2)
-    note(at(7, 16, 40), d, "missing", f"{ticket.name} için eksik bildirildi", f"{h2.code}: Ada Yılmaz — “{objection}”", h2)
+    note(at(7, 16, 40), ece, "missing", f"{ticket.name} için eksik bildirildi", f"{h2.code}: Ada Yılmaz, “{objection}”", h2)
+    note(at(7, 16, 40), d, "missing", f"{ticket.name} için eksik bildirildi", f"{h2.code}: Ada Yılmaz, “{objection}”", h2)
 
     # --- Senaryo 1: yönetim dönemi devri (Instagram + kurumsal e-posta) -------------------
     h1 = Handover(org_id=org.id, code=f"DVR-{today.year}-002", title="2026–2027 yönetim dönemi devri",
-                  description="Dönem başkanlığı Ece Yıldız'dan Mert Aydın'a geçiyor. Kurumsal e-posta ve Instagram hesabı varlık bazında devredilecek.",
+                  description="Dönem başkanlığı Ece Yıldız'dan Mert Aydın'a geçiyor. Kurumsal e-posta, Instagram hesabı "
+                              "ve İletişim ve Sosyal Medya projesinin bilgisi devredilecek.",
                   from_user_id=ece.id, to_user_id=mert.id, due_date=today + timedelta(days=4), created_by_id=d.id,
                   created_at=at(1, 9, 15))
     db.add(h1)
@@ -240,11 +276,13 @@ def seed(db: Session) -> None:
     db.add(HandoverItem(org_id=org.id, handover_id=h1.id, asset_id=mail_asset.id))
     db.add(HandoverItem(org_id=org.id, handover_id=h1.id, asset_id=insta.id, requires_auditor=True,
                         requires_auditor_reason="Paket oluşturulurken risk puanı 70 (Yüksek)", requires_auditor_since=at(1, 9, 15)))
+    db.add(HandoverItem(org_id=org.id, handover_id=h1.id, project_id=projects["PRJ-ILT"].id))
     ev(at(1, 9, 15), d, "handover.created", "handover", h1.id, f"{h1.code} · {h1.title}",
-       f"Ece Yıldız → Mert Aydın; 2 varlık; son tarih {h1.due_date.strftime('%d.%m.%Y')}", handover=h1.id)
+       f"Ece Yıldız → Mert Aydın; 2 varlık, 1 proje bilgisi; son tarih {h1.due_date.strftime('%d.%m.%Y')}", handover=h1.id)
     for u in (ece, mert):
         note(at(1, 9, 15), u, "assigned", f"{h1.code} devir paketine atandınız",
-             f"“{h1.title}”: Ece Yıldız → Mert Aydın. 2 varlık, son tarih {h1.due_date.strftime('%d.%m.%Y')}.", h1)
+             f"“{h1.title}”: Ece Yıldız → Mert Aydın. 2 varlık, 1 proje bilgisi, son tarih "
+             f"{h1.due_date.strftime('%d.%m.%Y')}.", h1)
 
     # --- İkinci test kurumu (yetki izolasyonu için) -----------------------------------------
     org2 = Organization(name="Doğu Yakası Robotik Ekibi", slug="dyre",

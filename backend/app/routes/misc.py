@@ -11,11 +11,12 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..errors import ApiError
 from ..models import Asset, AuditEvent, Handover, Notification
-from ..security import Ctx, current_ctx, utcnow
+from ..security import Ctx, current_ctx, utcnow, visible_asset_ids
 from ..services import audit as audit_svc
 from ..services import handover as svc
 from ..services import notify
-from ..views import OrgIndex, audit_view, handover_summary, iso
+from ..views import ENTRY_KIND_LABELS, KIND_LABELS, PHASE_LABELS, ROLE_LABELS, OrgIndex, audit_view, handover_summary, iso
+from .handovers import allowed_actions
 
 router = APIRouter(tags=["Genel"])
 
@@ -25,63 +26,41 @@ def dashboard(ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
     today = svc.today()
     if notify.sync_overdue(db, ctx.org_id, today):
         db.commit()
-        notify.flush_emails(db)
+    notify.flush_emails(db)
     idx = OrgIndex(db, ctx.org_id, today)
-    assets = db.scalars(select(Asset).where(Asset.org_id == ctx.org_id).order_by(Asset.code)).all()
-    rows = [idx.asset_row(a) for a in assets]
-    handovers = db.scalars(select(Handover).where(Handover.org_id == ctx.org_id).order_by(Handover.due_date)).all()
-    open_h = [h for h in handovers if h.status == "open"]
-    visible_open = [h for h in open_h if svc.can_view(ctx, h)]
+    stmt = select(Asset).where(Asset.org_id == ctx.org_id).order_by(Asset.code)
+    visible = visible_asset_ids(db, ctx)
+    if visible is not None:
+        stmt = stmt.where(Asset.id.in_(visible or {0}))
+    rows = [idx.asset_row(a) for a in db.scalars(stmt)]
+    open_h = [h for h in db.scalars(select(Handover).where(Handover.org_id == ctx.org_id, Handover.status == "open")
+                                     .order_by(Handover.due_date)) if svc.can_view(ctx, h)]
 
-    # Kullanıcının kendi işlem sırası
-    from .handovers import allowed_actions
-
-    pending = []
-    for h in visible_open:
+    my_queue = []
+    for h in open_h:
         for item in h.items:
-            acts = allowed_actions(ctx, h, item)
-            acts = [a for a in acts if a != "missing"]
-            if acts:
-                pending.append({
+            actions = [a for a in allowed_actions(ctx, h, item) if a != "missing"]
+            if actions:
+                my_queue.append({
                     "handover": {"id": h.id, "code": h.code, "title": h.title},
                     "item_id": item.id,
-                    "asset": {"id": item.asset.id, "code": item.asset.code, "name": item.asset.name},
+                    "label": svc.item_label(item),
                     "status_label": svc.STATE_LABELS[item.status],
-                    "actions": acts,
+                    "actions": actions,
                     "due_date": iso(h.due_date),
                     "overdue": svc.is_overdue(h, today),
                 })
-    # Kurum genelinde bekleyen onaylar (yönetici, denetçi ve BT için)
-    waiting = []
-    for h in visible_open:
-        for item in h.items:
-            act = svc.active_approvals(item)
-            if item.status == "delivered":
-                missing = [lbl for k, lbl in (("acceptance", "Devralan doğrulaması"), ("it_removal", "BT onayı"),
-                                              ("auditor", "Denetçi onayı"))
-                           if k not in act and (k != "auditor" or item.requires_auditor)]
-                if missing:
-                    waiting.append({"handover": {"id": h.id, "code": h.code}, "asset": {"id": item.asset.id, "name": item.asset.name},
-                                    "waiting_for": missing})
-    attention = sorted(
-        [r for r in rows if r["risk"]["level"] == "high" or (r["primary_owner"] and not r["primary_owner"]["active"])],
-        key=lambda r: -r["risk"]["score"],
-    )
-    upcoming = [handover_summary(h, today) for h in visible_open if h.due_date >= today and h.due_date <= today + timedelta(days=14)]
+    risky = sorted([r for r in rows if r["risk"]["level"] == "high"], key=lambda r: (-r["risk"]["score"], r["code"]))
     return {
         "counts": {
             "assets": len(rows),
             "open_handovers": len(open_h),
             "overdue_handovers": sum(1 for h in open_h if svc.is_overdue(h, today)),
-            "high_risk_assets": sum(1 for r in rows if r["risk"]["level"] == "high"),
-            "closed_handovers": sum(1 for h in handovers if h.status == "closed"),
+            "high_risk_assets": len(risky),
         },
-        "risk_distribution": {lvl: sum(1 for r in rows if r["risk"]["level"] == lvl) for lvl in ("low", "medium", "high")},
-        "open_handovers": [handover_summary(h, today) for h in visible_open],
-        "my_queue": pending,
-        "waiting_approvals": waiting if ctx.role in ("admin", "auditor", "it") else [],
-        "upcoming": upcoming,
-        "attention_assets": attention[:8],
+        "open_handovers": [handover_summary(h, today) for h in open_h],
+        "my_queue": my_queue,
+        "risky_assets": risky[:10],
         "today": iso(today),
     }
 
@@ -95,7 +74,7 @@ def list_notifications(
 ):
     if notify.sync_overdue(db, ctx.org_id, svc.today()):
         db.commit()
-        notify.flush_emails(db)
+    notify.flush_emails(db)
     stmt = select(Notification).where(Notification.user_id == ctx.user.id, Notification.org_id == ctx.org_id)
     if unread:
         stmt = stmt.where(Notification.read_at.is_(None))
@@ -111,6 +90,7 @@ def list_notifications(
             "body": n.body, "target_type": n.target_type, "target_id": n.target_id,
             "link": f"/handovers/{n.target_id}" if n.target_type == "handover" else f"/assets/{n.target_id}",
             "created_at": iso(n.created_at), "read_at": iso(n.read_at), "email_status": n.email_status,
+            "email_attempts": n.email_attempts,
         } for n in rows],
     }
 
@@ -193,7 +173,6 @@ def audit_log(
 
 @router.get("/meta")
 def meta(ctx: Ctx = Depends(current_ctx)):
-    from ..views import KIND_LABELS, ROLE_LABELS
-
-    return {"kinds": KIND_LABELS, "roles": ROLE_LABELS, "item_states": svc.STATE_LABELS,
-            "approvals": svc.APPROVAL_LABELS, "notification_kinds": notify.KIND_LABELS}
+    return {"kinds": KIND_LABELS, "roles": ROLE_LABELS, "phases": PHASE_LABELS, "entry_kinds": ENTRY_KIND_LABELS,
+            "item_states": svc.STATE_LABELS, "approvals": svc.APPROVAL_LABELS,
+            "notification_kinds": notify.KIND_LABELS, "actions": audit_svc.ACTION_LABELS}

@@ -3,9 +3,9 @@ from __future__ import annotations
 import re
 from datetime import date
 
-from fastapi import APIRouter, Depends, Query
 from typing import Annotated
 
+from fastapi import APIRouter, Depends, Query
 from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -16,12 +16,11 @@ from ..models import (
     AccountEmail,
     Asset,
     AssetOwnership,
-    AssetProjectLink,
     AuditEvent,
     HandoverItem,
     Project,
 )
-from ..security import Ctx, current_ctx, require_roles, utcnow
+from ..security import Ctx, current_ctx, utcnow, visible_asset_ids
 from ..services import audit
 from ..services.handover import (
     STATE_LABELS,
@@ -75,8 +74,8 @@ class AssetIn(BaseModel):
     secondary_owner_ids: list[int] = Field(default_factory=list, max_length=5)
     privileged: bool = False
     last_verified_at: date | None = None
+    renewal_date: date | None = None
     notes: SafeNotes = ""
-    linked_project_ids: list[int] = Field(default_factory=list, max_length=10)
 
 
 class AssetPatch(BaseModel):
@@ -90,11 +89,11 @@ class AssetPatch(BaseModel):
     secondary_owner_ids: list[int] | None = Field(default=None, max_length=5)
     privileged: bool | None = None
     last_verified_at: date | None = None
+    renewal_date: date | None = None
     notes: SafeNotes | None = None
-    linked_project_ids: list[int] | None = Field(default=None, max_length=10)
 
 
-OWNER_EDITABLE = {"name", "platform", "identifier", "account_email", "notes", "last_verified_at"}
+OWNER_EDITABLE = {"name", "platform", "identifier", "account_email", "notes", "last_verified_at", "renewal_date"}
 
 
 def _get(db: Session, ctx: Ctx, asset_id: int, lock: bool = False) -> Asset:
@@ -102,7 +101,8 @@ def _get(db: Session, ctx: Ctx, asset_id: int, lock: bool = False) -> Asset:
     if lock:
         stmt = stmt.with_for_update(of=Asset)
     a = db.scalar(stmt)
-    if not a:
+    visible = visible_asset_ids(db, ctx)
+    if not a or (visible is not None and a.id not in visible):
         raise ApiError(404, "not_found", "Varlık bulunamadı.")
     return a
 
@@ -141,16 +141,6 @@ def _next_code(db: Session, org_id: int) -> str:
     return f"VRL-{seq:04d}"
 
 
-def _set_links(db: Session, ctx: Ctx, asset: Asset, ids: list[int]) -> None:
-    for pid in ids:
-        _project(db, ctx, pid)
-    for link in db.scalars(select(AssetProjectLink).where(AssetProjectLink.asset_id == asset.id)):
-        db.delete(link)
-    db.flush()
-    for pid in sorted(set(ids) - {asset.project_id}):
-        db.add(AssetProjectLink(org_id=ctx.org_id, asset_id=asset.id, project_id=pid))
-
-
 @router.get("")
 def list_assets(
     q: str = "",
@@ -174,6 +164,9 @@ def list_assets(
         stmt = stmt.where(Asset.kind == kind)
     if project_id:
         stmt = stmt.where(Asset.project_id == project_id)
+    visible = visible_asset_ids(db, ctx)
+    if visible is not None:
+        stmt = stmt.where(Asset.id.in_(visible or {0}))
     idx = OrgIndex(db, ctx.org_id, today())
     rows = [idx.asset_row(a) for a in db.scalars(stmt)]
     if owner_id:
@@ -200,7 +193,8 @@ def list_assets(
 
 @router.post("", status_code=201)
 def create_asset(data: AssetIn, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
-    require_roles(ctx, "admin", message="Varlık eklemek için organizasyon yöneticisi olmalısınız.")
+    if not ctx.manages_inventory:
+        raise ApiError(403, "forbidden", "Varlık eklemek için kurum yöneticisi veya proje yöneticisi olmalısınız.")
     _project(db, ctx, data.project_id)
     _check_people(db, ctx, data.primary_owner_id, data.secondary_owner_ids)
     if data.last_verified_at and data.last_verified_at > today():
@@ -208,13 +202,12 @@ def create_asset(data: AssetIn, ctx: Ctx = Depends(current_ctx), db: Session = D
     a = Asset(org_id=ctx.org_id, code=_next_code(db, ctx.org_id), name=data.name.strip(), kind=data.kind,
               platform=data.platform.strip(), identifier=data.identifier.strip(), project_id=data.project_id,
               account_email_id=_account_email(db, ctx, data.account_email), privileged=data.privileged,
-              last_verified_at=data.last_verified_at, notes=data.notes.strip())
+              last_verified_at=data.last_verified_at, renewal_date=data.renewal_date, notes=data.notes.strip())
     db.add(a)
     db.flush()
     db.add(AssetOwnership(org_id=ctx.org_id, asset_id=a.id, user_id=data.primary_owner_id, kind="primary"))
     for uid in data.secondary_owner_ids:
         db.add(AssetOwnership(org_id=ctx.org_id, asset_id=a.id, user_id=uid, kind="secondary"))
-    _set_links(db, ctx, a, data.linked_project_ids)
     audit.record(db, org_id=ctx.org_id, actor=ctx.user, action="asset.created", target_type="asset", target_id=a.id,
                  target_label=f"{a.code} · {a.name}", asset_id=a.id)
     db.commit()
@@ -226,12 +219,12 @@ def update_asset(asset_id: int, data: AssetPatch, ctx: Ctx = Depends(current_ctx
     a = _get(db, ctx, asset_id, lock=True)
     fields = data.model_dump(exclude_unset=True)
     is_owner = primary_owner_id(db, a.id) == ctx.user.id
-    if not ctx.is_admin:
+    if not ctx.manages_inventory:
         if not is_owner:
-            raise ApiError(403, "forbidden", "Bu varlığı yalnızca yönetici veya birincil sorumlu düzenleyebilir.")
+            raise ApiError(403, "forbidden", "Bu varlığı yönetici, proje yöneticisi veya birincil sorumlu düzenleyebilir.")
         forbidden = set(fields) - OWNER_EDITABLE
         if forbidden:
-            raise ApiError(403, "forbidden", "Sorumlu, sahiplik, proje, tür ve ayrıcalık alanlarını yalnızca yönetici değiştirebilir.")
+            raise ApiError(403, "forbidden", "Sorumlu, proje, tür ve erişim düzeyini yalnız yönetici veya proje yöneticisi değiştirebilir.")
     changes: list[str] = []
     if "last_verified_at" in fields and fields["last_verified_at"] and fields["last_verified_at"] > today():
         raise ApiError(422, "future_date", "Son doğrulama tarihi gelecekte olamaz.")
@@ -280,10 +273,6 @@ def update_asset(asset_id: int, data: AssetPatch, ctx: Ctx = Depends(current_ctx
                     db.add(AssetOwnership(org_id=ctx.org_id, asset_id=a.id, user_id=uid, kind="secondary", valid_from=stamp))
             if set(new_secondary) != cur_secondary:
                 changes.append("ikinci sorumlular")
-    links = fields.pop("linked_project_ids", None)
-    if links is not None:
-        _set_links(db, ctx, a, links)
-        changes.append("bağlantılı projeler")
     for key, value in fields.items():
         if isinstance(value, str):
             value = value.strip()
@@ -292,8 +281,8 @@ def update_asset(asset_id: int, data: AssetPatch, ctx: Ctx = Depends(current_ctx
         if getattr(a, key) != value:
             setattr(a, key, value)
             changes.append({"name": "ad", "kind": "tür", "platform": "platform", "identifier": "tanımlayıcı",
-                            "project_id": "proje", "privileged": "ayrıcalık", "last_verified_at": "son doğrulama",
-                            "notes": "notlar"}.get(key, key))
+                            "project_id": "proje", "privileged": "erişim düzeyi", "last_verified_at": "son doğrulama",
+                            "renewal_date": "yenileme tarihi", "notes": "notlar"}.get(key, key))
     if changes:
         audit.record(db, org_id=ctx.org_id, actor=ctx.user,
                      action="asset.owner_changed" if "birincil sorumlu" in changes else "asset.updated",
@@ -308,7 +297,7 @@ def update_asset(asset_id: int, data: AssetPatch, ctx: Ctx = Depends(current_ctx
 def verify_asset(asset_id: int, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
     """Birincil sorumlu veya yönetici, varlığın sahiplik/erişim bilgisinin güncel olduğunu beyan eder."""
     a = _get(db, ctx, asset_id, lock=True)
-    if not ctx.is_admin and primary_owner_id(db, a.id) != ctx.user.id:
+    if not ctx.manages_inventory and primary_owner_id(db, a.id) != ctx.user.id:
         raise ApiError(403, "forbidden", "Sahipliği yalnızca birincil sorumlu veya yönetici doğrulayabilir.")
     a.last_verified_at = today()
     audit.record(db, org_id=ctx.org_id, actor=ctx.user, action="asset.verified", target_type="asset", target_id=a.id,
@@ -323,11 +312,10 @@ def asset_detail(asset_id: int, ctx: Ctx = Depends(current_ctx), db: Session = D
     a = _get(db, ctx, asset_id)
     idx = OrgIndex(db, ctx.org_id, today())
     row = idx.asset_row(a)
-    linked = db.scalars(select(Project).join(AssetProjectLink, AssetProjectLink.project_id == Project.id)
-                        .where(AssetProjectLink.asset_id == a.id).order_by(Project.code)).all()
     ownerships = db.scalars(select(AssetOwnership).where(AssetOwnership.asset_id == a.id)
                             .order_by(AssetOwnership.valid_from.desc(), AssetOwnership.id.desc())).all()
     items = db.scalars(select(HandoverItem).where(HandoverItem.asset_id == a.id).order_by(HandoverItem.id.desc())).all()
+    is_owner = row["primary_owner"] is not None and row["primary_owner"]["id"] == ctx.user.id
     can_audit = ctx.role in ("admin", "auditor")
     events = db.scalars(select(AuditEvent).where(AuditEvent.org_id == ctx.org_id, AuditEvent.asset_id == a.id)
                         .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc()).limit(50)).all() if can_audit else []
@@ -336,8 +324,6 @@ def asset_detail(asset_id: int, ctx: Ctx = Depends(current_ctx), db: Session = D
         "notes": a.notes,
         "created_at": iso(a.created_at),
         "updated_at": iso(a.updated_at),
-        "projects": [{"id": a.project.id, "code": a.project.code, "name": a.project.name, "primary": True}]
-        + [{"id": p.id, "code": p.code, "name": p.name, "primary": False} for p in linked],
         "ownership_history": [
             {"id": o.id, "user": idx.member_ref(o.user), "kind": o.kind, "from": iso(o.valid_from), "until": iso(o.valid_until),
              "reason": o.ended_reason, "handover_id": o.source_handover_id}
@@ -354,8 +340,8 @@ def asset_detail(asset_id: int, ctx: Ctx = Depends(current_ctx), db: Session = D
         "audit": [audit_view(e) for e in events],
         "audit_visible": can_audit,
         "permissions": {
-            "edit": ctx.is_admin or row["primary_owner"] is not None and row["primary_owner"]["id"] == ctx.user.id,
-            "edit_all": ctx.is_admin,
-            "verify": ctx.is_admin or row["primary_owner"] is not None and row["primary_owner"]["id"] == ctx.user.id,
+            "edit": ctx.manages_inventory or is_owner,
+            "edit_all": ctx.manages_inventory,
+            "verify": ctx.manages_inventory or is_owner,
         },
     }

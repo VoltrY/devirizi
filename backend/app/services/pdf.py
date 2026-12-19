@@ -100,46 +100,80 @@ def render(org_name: str, detail: dict, timeline: list[dict], generated_by: str)
     story.append(t)
     story.append(Spacer(1, 8))
     story.append(Paragraph(
-        "<b>Önemli:</b> Devirİzi üçüncü taraf platformlarda (Instagram, Google, GitHub vb.) erişim kaldırmaz ve "
-        "kaldırıldığını otomatik olarak doğrulamaz. Bu rapordaki teslim, doğrulama, BT ve denetçi kayıtları ilgili "
-        "kişilerin <b>insan beyanına</b> dayanır.", warn))
+        "<b>İnsan beyanı:</b> Devirİzi üçüncü taraf platformlarda (Instagram, Google, GitHub vb.) erişim kaldırmaz "
+        "ve kaldırıldığını doğrulamaz. Teslim, doğrulama, BT ve denetçi kayıtları ilgili kişilerin beyanıdır. "
+        "BT onayı, eski erişimin platformun kendi panelinden elle kaldırıldığının beyanıdır.", warn))
 
-    # Varlık özeti
-    story.append(Paragraph("Varlıklar ve kontrol durumu", h2))
-    head = ["Varlık", "Durum", "Rev.", "Teslim", "Doğrulama", "BT (manuel)", "Denetçi"]
-    rows = [[Paragraph(f"<b>{h}</b>", small) for h in head]]
-    for item in detail["items"]:
-        checks = {c["kind"]: c for c in item["checks"]}
+    asset_items = [i for i in detail["items"] if i["type"] == "asset"]
+    project_items = [i for i in detail["items"] if i["type"] == "project"]
 
-        def cell(kind: str) -> Paragraph:
-            c = checks.get(kind)
-            if c is None:
-                return Paragraph("Gerekmiyor", small)
-            if not c["done"]:
-                return Paragraph("<font color='#A1301F'>Bekleniyor</font>", small)
-            return Paragraph(f"{_esc(c['actor']['name'])}<br/><font name='NotoMono' size='7'>{fmt_dt(c['at'])}</font>", small)
+    def check_cell(item: dict, kind: str) -> Paragraph:
+        c = next((c for c in item["checks"] if c["kind"] == kind), None)
+        if c is None:
+            return Paragraph("Gerekmiyor", small)
+        if not c["done"]:
+            return Paragraph("<font color='#A1301F'>Bekleniyor</font>", small)
+        return Paragraph(f"{_esc(c['actor']['name'])}<br/><font name='NotoMono' size='7'>{fmt_dt(c['at'])}</font>", small)
 
-        a = item["asset"]
-        rows.append([
-            Paragraph(f"<font name='NotoMono' size='7.5'>{_esc(a['code'])}</font><br/>{_esc(a['name'])}", base),
-            Paragraph(("<font color='#A1301F'>%s</font>" if item["status"] == "missing" else "%s") % item["status_label"], base),
-            Paragraph(str(item["revision"]), base),
-            cell("delivery"), cell("acceptance"), cell("it_removal"), cell("auditor"),
-        ])
-    t = Table(rows, colWidths=[42 * mm, 21 * mm, 9 * mm, 26 * mm, 26 * mm, 26 * mm, 24 * mm], repeatRows=1)
-    t.setStyle(TableStyle([
+    def status_cell(item: dict) -> Paragraph:
+        text = item["status_label"]
+        return Paragraph(f"<font color='#A1301F'>{text}</font>" if item["status"] == "missing" else text, base)
+
+    table_style = TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), MUTED), ("LINEBELOW", (0, 0), (-1, -1), 0.5, LINE),
         ("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
         ("LEFTPADDING", (0, 0), (-1, -1), 3), ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-    ]))
+    ])
+
+    story.append(Paragraph("Varlıklar ve kontrol durumu", h2))
+    head = ["Varlık", "Durum", "Rev.", "Teslim", "Doğrulama", "BT (manuel beyan)", "Denetçi"]
+    rows = [[Paragraph(f"<b>{h}</b>", small) for h in head]]
+    for item in asset_items:
+        a = item["asset"]
+        rows.append([
+            Paragraph(f"<font name='NotoMono' size='7.5'>{_esc(a['code'])}</font><br/>{_esc(a['name'])}", base),
+            status_cell(item), Paragraph(str(item["revision"]), base),
+            check_cell(item, "delivery"), check_cell(item, "acceptance"),
+            check_cell(item, "it_removal"), check_cell(item, "auditor"),
+        ])
+    t = Table(rows, colWidths=[42 * mm, 21 * mm, 9 * mm, 26 * mm, 26 * mm, 26 * mm, 24 * mm], repeatRows=1)
+    t.setStyle(table_style)
     story.append(t)
+
+    for item in project_items:
+        p = item["project"]
+        story.append(Paragraph(f"Proje bilgisi: {_esc(p['code'])} · {_esc(p['name'])}", h2))
+        t = Table([
+            [Paragraph(f"<b>{h}</b>", small) for h in ("Durum", "Rev.", "Teslim", "Devralan kabulü")],
+            [status_cell(item), Paragraph(str(item["revision"]), base),
+             check_cell(item, "delivery"), check_cell(item, "acceptance")],
+        ], colWidths=[30 * mm, 12 * mm, 66 * mm, 66 * mm])
+        t.setStyle(table_style)
+        story.append(t)
+        snap = item.get("snapshot")
+        if not snap:
+            story.append(Paragraph("Proje bilgisi henüz teslim edilmedi.", small))
+            continue
+        story.append(Spacer(1, 4))
+        story.append(Paragraph(f"Teslim edilen bilgi · Aşama: {_esc(snap['phase_label'])} · "
+                               f"Teslim anındaki sorumlu: {_esc(snap['lead'] or '—')}", small))
+        rows = [[Paragraph(f"<b>{h}</b>", small) for h in ("Tür", "Başlık", "Tarih / bağlantı", "Durum")]]
+        for e in snap["entries"]:
+            extra = fmt_d(e["due_date"]) if e["due_date"] else _esc(e["url"])
+            state = ("Tamamlandı" if e["done"] else "Açık") if e["kind"] == "task" else ""
+            title = _esc(e["title"]) + (f"<br/><font color='#727871'>{_esc(e['body'])}</font>" if e["body"] else "")
+            rows.append([Paragraph(_esc(e["kind_label"]), small), Paragraph(title, base),
+                         Paragraph(extra, small), Paragraph(state, small)])
+        t = Table(rows, colWidths=[28 * mm, 84 * mm, 44 * mm, 18 * mm], repeatRows=1)
+        t.setStyle(table_style)
+        story.append(t)
 
     # Denetçi gereksinimi
     req = [i for i in detail["items"] if i["requires_auditor"]]
     if req:
         story.append(Paragraph("Ek denetçi onayı gerektiren varlıklar", h2))
         for i in req:
-            story.append(Paragraph(f"• {_esc(i['asset']['name'])}: {_esc(i['requires_auditor_reason'])} "
+            story.append(Paragraph(f"• {_esc(i['label'])}: {_esc(i['requires_auditor_reason'])} "
                                    f"(zorunluluk kapanışa kadar korunur)", base))
 
     # Eksiklikler
@@ -156,7 +190,7 @@ def render(org_name: str, detail: dict, timeline: list[dict], generated_by: str)
             lines.append(Paragraph(
                 f"<font name='NotoMono' size='7.5'>{fmt_dt(e['created_at'])}</font> · {label} · {_esc(e['actor']['name'])}: "
                 f"“{_esc(e['note'])}”", base))
-        story.append(KeepTogether([Paragraph(f"<b>{_esc(item['asset']['name'])}</b>", base), *lines, Spacer(1, 4)]))
+        story.append(KeepTogether([Paragraph(f"<b>{_esc(item['label'])}</b>", base), *lines, Spacer(1, 4)]))
     if not any_issue:
         story.append(Paragraph("Bu pakette eksik bildirimi yapılmadı.", small))
 

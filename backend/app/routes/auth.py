@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 from ..config import CSRF_COOKIE, SESSION_COOKIE, settings
 from ..db import get_db
 from ..errors import ApiError
-from ..models import Notification, Organization, RoleMembership, User, UserSession
-from ..security import Ctx, create_session, current_ctx, hash_password, utcnow, verify_password
+from ..models import Notification, RoleMembership, User
+from ..security import Ctx, create_session, current_ctx, utcnow, verify_password
 from ..services import audit
 from ..views import ROLE_LABELS, iso, user_ref
 
@@ -60,12 +60,9 @@ def me_payload(db: Session, ctx: Ctx) -> dict:
         "session_expires_at": iso(ctx.session.expires_at),
         "permissions": {
             "manage_members": ctx.is_admin,
-            "manage_projects": ctx.is_admin,
-            "manage_assets": ctx.is_admin,
-            "create_handover": ctx.is_admin,
+            "manage_inventory": ctx.manages_inventory,
             "close_handover": ctx.is_admin,
             "view_audit": ctx.role in ("admin", "auditor"),
-            "edit_org": ctx.is_admin,
         },
     }
 
@@ -140,41 +137,3 @@ def switch_org(data: SwitchIn, request: Request, response: Response,
 @router.get("/me")
 def me(ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
     return me_payload(db, ctx)
-
-
-class PasswordIn(BaseModel):
-    current_password: str = Field(min_length=1, max_length=200)
-    new_password: str = Field(min_length=10, max_length=200)
-
-
-@router.post("/change-password")
-def change_password(data: PasswordIn, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
-    if not verify_password(data.current_password, ctx.user.password_hash):
-        raise ApiError(422, "wrong_password", "Mevcut parola hatalı.")
-    ctx.user.password_hash = hash_password(data.new_password)
-    # Diğer tüm oturumlar iptal edilir
-    for s in db.scalars(select(UserSession).where(
-            UserSession.user_id == ctx.user.id, UserSession.revoked_at.is_(None), UserSession.id != ctx.session.id)):
-        s.revoked_at = utcnow()
-    db.commit()
-    return {"ok": True}
-
-
-@router.get("/sessions")
-def sessions(ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
-    rows = db.scalars(select(UserSession).where(
-        UserSession.user_id == ctx.user.id, UserSession.revoked_at.is_(None), UserSession.expires_at > utcnow()
-    ).order_by(UserSession.created_at.desc())).all()
-    return [{"id": s.id, "created_at": iso(s.created_at), "expires_at": iso(s.expires_at),
-             "user_agent": s.user_agent, "current": s.id == ctx.session.id,
-             "org": db.get(Organization, s.org_id).name} for s in rows]
-
-
-@router.delete("/sessions/{session_id}")
-def revoke_session(session_id: int, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
-    s = db.get(UserSession, session_id)
-    if not s or s.user_id != ctx.user.id:
-        raise ApiError(404, "not_found", "Oturum bulunamadı.")
-    s.revoked_at = utcnow()
-    db.commit()
-    return {"ok": True}

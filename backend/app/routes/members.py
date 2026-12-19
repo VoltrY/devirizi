@@ -20,7 +20,16 @@ from ..models import (
 from ..security import Ctx, current_ctx, hash_password, require_roles, utcnow
 from ..services import audit
 from ..services.handover import can_view, today
-from ..views import ROLE_LABELS, OrgIndex, handover_summary, iso, membership_view, user_ref
+from ..views import (
+    ENTRY_KIND_LABELS,
+    PHASE_LABELS,
+    ROLE_LABELS,
+    OrgIndex,
+    handover_summary,
+    iso,
+    membership_view,
+    user_ref,
+)
 
 router = APIRouter(tags=["Kurum ve üyeler"])
 
@@ -56,14 +65,14 @@ def list_members(ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db))
 class MemberIn(BaseModel):
     email: str = Field(min_length=5, max_length=180, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     display_name: str = Field(min_length=3, max_length=120)
-    role: str = Field(pattern="^(admin|it|auditor|member)$")
+    role: str = Field(pattern="^(admin|manager|it|auditor|member)$")
     title: str = Field(default="", max_length=80)
     initial_password: str = Field(min_length=10, max_length=200)
 
 
 @router.post("/members", status_code=201)
 def add_member(data: MemberIn, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
-    require_roles(ctx, "admin", message="Üye eklemek için organizasyon yöneticisi olmalısınız.")
+    require_roles(ctx, "admin", message="Üye eklemek için kurum yöneticisi olmalısınız.")
     email = data.email.strip().lower()
     user = db.scalar(select(User).where(func.lower(User.email) == email))
     if user and db.scalar(select(RoleMembership).where(RoleMembership.org_id == ctx.org_id, RoleMembership.user_id == user.id)):
@@ -82,14 +91,14 @@ def add_member(data: MemberIn, ctx: Ctx = Depends(current_ctx), db: Session = De
 
 
 class MemberPatch(BaseModel):
-    role: str | None = Field(default=None, pattern="^(admin|it|auditor|member)$")
+    role: str | None = Field(default=None, pattern="^(admin|manager|it|auditor|member)$")
     title: str | None = Field(default=None, max_length=80)
     active: bool | None = None
 
 
 @router.patch("/members/{user_id}")
 def update_member(user_id: int, data: MemberPatch, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
-    require_roles(ctx, "admin", message="Rol ve üyelik değişikliği yalnızca organizasyon yöneticisine açıktır.")
+    require_roles(ctx, "admin", message="Rol ve üyelik değişikliğini yalnız kurum yöneticisi yapabilir.")
     m = _membership(db, ctx, user_id)
     if m.user_id == ctx.user.id and (data.role not in (None, m.role) or data.active is False):
         raise ApiError(422, "self_change", "Kendi rolünüzü değiştiremez veya üyeliğinizi pasifleştiremezsiniz.")
@@ -128,6 +137,8 @@ def update_member(user_id: int, data: MemberPatch, ctx: Ctx = Depends(current_ct
 
 @router.get("/members/{user_id}")
 def member_detail(user_id: int, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
+    if ctx.role == "member" and user_id != ctx.user.id:
+        raise ApiError(403, "forbidden", "Ekip üyeleri yalnız kendi sorumluluk görünümünü açabilir.")
     m = _membership(db, ctx, user_id)
     idx = OrgIndex(db, ctx.org_id, today())
     current = db.scalars(select(AssetOwnership).where(
@@ -151,8 +162,13 @@ def member_detail(user_id: int, ctx: Ctx = Depends(current_ctx), db: Session = D
         "assets": [{**idx.asset_row(assets[o.asset_id]), "ownership_kind": o.kind, "since": iso(o.valid_from)}
                    for o in sorted(current, key=lambda o: assets[o.asset_id].code)],
         "projects": [{"id": p.id, "code": p.code, "name": p.name, "is_lead": p.lead_user_id == user_id,
+                      "phase_label": PHASE_LABELS[p.phase],
                       "asset_count": sum(1 for o in current if assets[o.asset_id].project_id == p.id)}
                      for p in projects],
+        "open_tasks": [{"project": {"id": p.id, "code": p.code, "name": p.name}, "title": e.title,
+                        "kind_label": ENTRY_KIND_LABELS[e.kind], "due_date": iso(e.due_date)}
+                       for p in projects if p.lead_user_id == user_id
+                       for e in p.entries if e.kind in ("task", "deadline") and not e.done],
         "handovers": [{**handover_summary(h, idx.today),
                        "direction": "from" if h.from_user_id == user_id else "to"} for h in handovers if can_view(ctx, h)],
         "past_ownerships": [{"asset": {"id": o.asset_id, "code": assets[o.asset_id].code, "name": assets[o.asset_id].name},

@@ -21,14 +21,10 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
-
-ROLES = ("admin", "it", "auditor", "member")
-ASSET_KINDS = ("email", "social", "code", "storage", "domain", "document", "service")
-ITEM_STATES = ("pending", "delivered", "missing", "approved")
-APPROVAL_KINDS = ("delivery", "acceptance", "objection", "it_removal", "auditor")
 
 
 def _now_col(**kw):
@@ -60,7 +56,7 @@ class RoleMembership(Base):
     __tablename__ = "role_memberships"
     __table_args__ = (
         UniqueConstraint("org_id", "user_id", name="uq_membership_org_user"),
-        CheckConstraint("role in ('admin','it','auditor','member')", name="ck_membership_role"),
+        CheckConstraint("role in ('admin','manager','it','auditor','member')", name="ck_membership_role"),
         Index("ix_membership_user", "user_id"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -82,6 +78,9 @@ class Project(Base):
         UniqueConstraint("org_id", "code", name="uq_project_code"),
         UniqueConstraint("org_id", "name", name="uq_project_name"),
         CheckConstraint("status in ('active','archived')", name="ck_project_status"),
+        CheckConstraint(
+            "phase in ('planning','development','testing','live','closing')", name="ck_project_phase"
+        ),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -90,6 +89,33 @@ class Project(Base):
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     lead_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)
+    phase: Mapped[str] = mapped_column(String(20), default="development", nullable=False)
+    created_at: Mapped[datetime] = _now_col()
+    updated_at: Mapped[datetime] = _now_col(onupdate=func.now())
+
+    lead: Mapped[User | None] = relationship(lazy="joined")
+    entries: Mapped[list["ProjectEntry"]] = relationship(order_by="ProjectEntry.id", lazy="selectin")
+
+
+class ProjectEntry(Base):
+    """Projenin devredilecek bilgisi: açık iş, karar notu, kritik tarih veya doküman bağlantısı."""
+
+    __tablename__ = "project_entries"
+    __table_args__ = (
+        CheckConstraint("kind in ('task','decision','deadline','link')", name="ck_entry_kind"),
+        CheckConstraint("kind <> 'link' OR url <> ''", name="ck_entry_link_url"),
+        CheckConstraint("kind <> 'deadline' OR due_date IS NOT NULL", name="ck_entry_deadline_date"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    url: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    due_date: Mapped[date | None] = mapped_column(Date)
+    done: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = _now_col()
     updated_at: Mapped[datetime] = _now_col(onupdate=func.now())
 
@@ -124,23 +150,13 @@ class Asset(Base):
     account_email_id: Mapped[int | None] = mapped_column(ForeignKey("account_emails.id"))
     privileged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_verified_at: Mapped[date | None] = mapped_column(Date)
+    renewal_date: Mapped[date | None] = mapped_column(Date)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_at: Mapped[datetime] = _now_col()
     updated_at: Mapped[datetime] = _now_col(onupdate=func.now())
 
     project: Mapped[Project] = relationship(lazy="joined")
     account_email: Mapped[AccountEmail | None] = relationship(lazy="joined")
-
-
-class AssetProjectLink(Base):
-    """Bir varlığın birincil projesi dışında kullanıldığı diğer projeler."""
-
-    __tablename__ = "asset_project_links"
-    __table_args__ = (UniqueConstraint("asset_id", "project_id", name="uq_asset_project_link"),)
-    id: Mapped[int] = mapped_column(primary_key=True)
-    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
-    asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"), nullable=False, index=True)
-    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
 
 
 class AssetOwnership(Base):
@@ -213,16 +229,21 @@ class HandoverItem(Base):
     __tablename__ = "handover_items"
     __table_args__ = (
         UniqueConstraint("handover_id", "asset_id", name="uq_item_handover_asset"),
+        UniqueConstraint("handover_id", "project_id", name="uq_item_handover_project"),
         CheckConstraint(
             "status in ('pending','delivered','missing','approved')", name="ck_item_status"
         ),
-        # Aynı varlık iki açık pakette bulunamaz (İ-09)
+        # Madde ya bir varlığı ya da bir projenin bilgisini devreder
+        CheckConstraint("(asset_id IS NULL) <> (project_id IS NULL)", name="ck_item_asset_or_project"),
+        # Aynı varlık veya proje iki açık pakette bulunamaz (İ-09)
         Index("uq_item_asset_open", "asset_id", unique=True, postgresql_where=text("is_open")),
+        Index("uq_item_project_open", "project_id", unique=True, postgresql_where=text("is_open")),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
     handover_id: Mapped[int] = mapped_column(ForeignKey("handovers.id", ondelete="CASCADE"), nullable=False, index=True)
-    asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id"), nullable=False)
+    asset_id: Mapped[int | None] = mapped_column(ForeignKey("assets.id"))
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"))
     status: Mapped[str] = mapped_column(String(12), default="pending", nullable=False)
     revision: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     is_open: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -232,7 +253,8 @@ class HandoverItem(Base):
     updated_at: Mapped[datetime] = _now_col(onupdate=func.now())
 
     handover: Mapped[Handover] = relationship(back_populates="items")
-    asset: Mapped[Asset] = relationship(lazy="joined")
+    asset: Mapped[Asset | None] = relationship(lazy="joined")
+    project: Mapped[Project | None] = relationship(lazy="joined")
     approvals: Mapped[list["Approval"]] = relationship(order_by="Approval.id", lazy="selectin")
 
 
@@ -260,6 +282,8 @@ class Approval(Base):
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     actor_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    # Proje maddesinde teslim anındaki proje bilgisi (aşama, açık işler, kararlar, tarihler, bağlantılar)
+    snapshot: Mapped[dict | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _now_col()
     invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     invalidated_reason: Mapped[str] = mapped_column(String(200), default="", nullable=False)
@@ -307,6 +331,7 @@ class Notification(Base):
     target_id: Mapped[int] = mapped_column(Integer, nullable=False)
     dedupe_key: Mapped[str | None] = mapped_column(String(120))
     email_status: Mapped[str] = mapped_column(String(12), default="pending", nullable=False)
+    email_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = _now_col()
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
