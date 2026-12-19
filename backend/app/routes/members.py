@@ -11,7 +11,6 @@ from ..models import (
     Asset,
     AssetOwnership,
     Handover,
-    Organization,
     Project,
     RoleMembership,
     User,
@@ -175,23 +174,6 @@ def member_detail(user_id: int, ctx: Ctx = Depends(current_ctx), db: Session = D
                              "kind": o.kind, "from": iso(o.valid_from), "until": iso(o.valid_until),
                              "reason": o.ended_reason} for o in past],
     }
-
-
-class OrgPatch(BaseModel):
-    name: str | None = Field(default=None, min_length=3, max_length=160)
-    description: str | None = Field(default=None, max_length=1000)
-
-
-@router.patch("/org")
-def update_org(data: OrgPatch, ctx: Ctx = Depends(current_ctx), db: Session = Depends(get_db)):
-    require_roles(ctx, "admin", message="Kurum bilgilerini yalnızca yönetici düzenleyebilir.")
-    org = db.get(Organization, ctx.org_id)
-    if data.name:
-        org.name = data.name.strip()
-    if data.description is not None:
-        org.description = data.description.strip()
-    db.commit()
-    return {"id": org.id, "name": org.name, "description": org.description}
 
 
 @router.get("/directory")

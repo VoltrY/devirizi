@@ -16,7 +16,9 @@ services:
       retries: 20
 
   api:
-    build: ./backend
+    build:
+      context: ./backend
+      target: app
     environment:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: postgresql+psycopg://devirizi:${POSTGRES_PASSWORD}@postgres:5432/devirizi
