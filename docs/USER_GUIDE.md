@@ -20,6 +20,10 @@ Yetkiler sunucuda denetlenir. Yetkiniz olmayan düğmeler görünmez; adres çub
 
 Dört sayı: toplam varlık, açık devir, gecikmiş devir, yüksek riskli varlık. Altında sizin yapmanız gereken işler (**Bekleyen işlerim**), devam eden paketler ve yüksek riskli varlıklar gerekçesiyle listelenir.
 
+## Entegrasyonlar
+
+Soldaki menüden açılan sayfa, planlanan uygulamaları (Slack, Microsoft Teams, Jira ve diğerleri) kategorilere göre listeler. Bağlantılar henüz geliştirilmedi: düğmeler "Yakında" yazar ve dış servislere veri gönderilmez.
+
 ## Projeler
 
 Proje listesinde aşama, sorumlu, açık iş sayısı ve en yakın kritik tarih görünür. Proje sayfasında dört bölüm var: açık işler, karar notları, kritik tarihler, doküman bağlantıları. Her bölümün altındaki düğmeyle kayıt eklenir. İşler onay kutusuyla tamamlandı işaretlenir. Bağlantılar yalnız http veya https adresi olabilir.

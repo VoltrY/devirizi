@@ -108,7 +108,7 @@ Kaynak: Yazılım İsterleri Raporu v1.2 (01.12.2026). Yollar depo köküne gör
 | BR-03 eksik kontrol kapanışı engeller, kapalı paket değişmez | `handover.py` close | close_with_missing_checks…, closed_package_is_immutable |
 | BR-04 itiraz eski onayları geçersiz kılar | `handover.py` _invalidate | objection_on_approved_item_reopens_it |
 | BR-05 gecikmiş paket otomatik kapanmaz | `handover.py` is_overdue | overdue_package_is_flagged_and_notified_once |
-| BR-06 gerçek dış erişim kaldırılmaz | Dış platform entegrasyonu yok; arayüz ve PDF metni | pdf_report_is_consistent_and_labels_human_declaration |
+| BR-06 gerçek dış erişim kaldırılmaz | Çalışan dış platform entegrasyonu yok (Entegrasyonlar sayfası yalnız planlananları listeler); arayüz ve PDF metni | pdf_report_is_consistent_and_labels_human_declaration |
 | BR-07 veri minimizasyonu, sentetik pilot verisi | `seed.py` (yalnız `.example` alan adları) | no_third_party_secret_columns_exist |
 
 ## Test grupları

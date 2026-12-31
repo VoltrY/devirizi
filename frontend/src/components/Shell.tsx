@@ -44,6 +44,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     { href: "/assets", label: "Dijital varlıklar" },
     { href: "/handovers", label: "Devir paketleri" },
     { href: "/members", label: "Kurum ve üyeler" },
+    { href: "/integrations", label: "Entegrasyonlar" },
     { href: "/notifications", label: "Bildirimler", count: me.unread_notifications },
     ...(me.permissions.view_audit ? [{ href: "/audit", label: "Denetim geçmişi" }] : []),
     { href: "/help", label: "Yardım" },
