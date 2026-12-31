@@ -12,7 +12,7 @@ check /api/health 200
 check /login 200
 check /api/auth/me 401
 code=$(curl -s -o /dev/null -w '%{http_code}' -c "$jar" -H 'content-type: application/json' -H "origin: $base" \
-  -d '{"email":"deniz@kkyt.example","password":"Demo1234!"}' "$base/api/auth/login")
+  -d '{"email":"deniz@kuzeyhan.example","password":"Demo1234!"}' "$base/api/auth/login")
 [ "$code" = "200" ] || fail "giriş -> $code"
 echo "ok  giriş 200"
 check /api/auth/me 200

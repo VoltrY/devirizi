@@ -24,14 +24,14 @@ def s1_nothing_done(login, ids):
 
 
 def s2_only_delivered(login, ids):
-    for item in (ids["mail_item"], ids["insta_item"], ids["project_item"]):
+    for item in (ids["mail_item"], ids["pos_item"], ids["project_item"]):
         login("old").act(ids["main"], item, "deliver")
 
 
 def s3_accepted_without_it(login, ids):
     complete_main(login, ids, auditor=False)
     # BT onayını geri almak için madde eksik bildirilip yeniden teslim edilir; kabul verilir, BT verilmez
-    login("new").act(ids["main"], ids["mail_item"], "missing", "Kurtarma e-postası eski başkanda.")
+    login("new").act(ids["main"], ids["mail_item"], "missing", "Kurtarma e-postası eski müdürde.")
     login("old").act(ids["main"], ids["mail_item"], "deliver", "Kurtarma e-postası güncellendi.")
     login("new").act(ids["main"], ids["mail_item"], "accept")
 
@@ -42,14 +42,14 @@ def s4_auditor_missing(login, ids):
 
 def s5_open_objection(login, ids):
     complete_main(login, ids)
-    login("new").act(ids["main"], ids["insta_item"], "missing", "İki adımlı doğrulama eski telefonda.")
+    login("new").act(ids["main"], ids["pos_item"], "missing", "İki adımlı doğrulama eski telefonda.")
 
 
 def s6_old_revision_approvals(login, ids):
-    h, insta = ids["main"], ids["insta_item"]
+    h, pos = ids["main"], ids["pos_item"]
     complete_main(login, ids)
-    login("new").act(h, insta, "missing", "Yönetici yetkisi hâlâ eski başkanda.")
-    login("old").act(h, insta, "deliver", "Yetki kaldırıldı.")
+    login("new").act(h, pos, "missing", "Yönetici yetkisi hâlâ eski müdürde.")
+    login("old").act(h, pos, "deliver", "Yetki kaldırıldı.")
 
 
 def s7_project_not_delivered(login, ids):
@@ -58,7 +58,7 @@ def s7_project_not_delivered(login, ids):
 
 def s8_project_changed_after_acceptance(login, ids):
     complete_main(login, ids)
-    login("old").post(f"/projects/{ids['project_ilt']}/entries", {"kind": "task", "title": "Sonradan eklenen iş"})
+    login("old").post(f"/projects/{ids['project_odm']}/entries", {"kind": "task", "title": "Sonradan eklenen iş"})
 
 
 def s9_receiver_deactivated(login, ids):
@@ -101,8 +101,8 @@ def test_successful_close_transfers_assets_and_project_lead(login, ids):
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "closed"
     assert primary_owner(ids["mail_asset"]) == ids["users"]["new"]
-    assert primary_owner(ids["insta_asset"]) == ids["users"]["new"]
-    assert db_value("select lead_user_id from projects where id = :p", p=ids["project_ilt"]) == ids["users"]["new"]
+    assert primary_owner(ids["pos_asset"]) == ids["users"]["new"]
+    assert db_value("select lead_user_id from projects where id = :p", p=ids["project_odm"]) == ids["users"]["new"]
     assert audit_count(action="handover.closed", handover_id=ids["main"]) == 1
     assert audit_count(action="project.lead_changed") == 1
     # Eski birincil sahiplik kapandı, ikinci sorumlu (Deniz) korunuyor
@@ -112,13 +112,13 @@ def test_successful_close_transfers_assets_and_project_lead(login, ids):
 
 
 def test_lead_change_blocked_while_project_in_open_handover(login, ids):
-    r = login("admin").patch(f"/projects/{ids['project_ilt']}", {"lead_user_id": ids["users"]["admin"]})
+    r = login("admin").patch(f"/projects/{ids['project_odm']}", {"lead_user_id": ids["users"]["admin"]})
     assert r.status_code == 409
 
 
 def test_concurrent_close_only_one_succeeds(login, ids):
     complete_main(login, ids)
-    clients = [Api("deniz@kkyt.example") for _ in range(2)]
+    clients = [Api("deniz@kuzeyhan.example") for _ in range(2)]
     barrier = threading.Barrier(2)
     codes = []
 
@@ -133,7 +133,7 @@ def test_concurrent_close_only_one_succeeds(login, ids):
         t.join()
     assert sorted(codes) == [200, 409]
     assert audit_count(action="handover.closed", handover_id=ids["main"]) == 1
-    for asset in (ids["mail_asset"], ids["insta_asset"]):
+    for asset in (ids["mail_asset"], ids["pos_asset"]):
         assert db_value("select count(*) from asset_ownerships where asset_id = :a and kind = 'primary' "
                         "and source_handover_id = :h", a=asset, h=ids["main"]) == 1
 
@@ -153,7 +153,7 @@ def test_failure_inside_close_rolls_back_everything(login, ids, monkeypatch):
         return real(db, **kw)
 
     monkeypatch.setattr(svc.audit, "record", failing)
-    admin = Api("deniz@kkyt.example", raise_server_exceptions=False)
+    admin = Api("deniz@kuzeyhan.example", raise_server_exceptions=False)
     r = admin.post(f"/handovers/{ids['main']}/close")
     assert r.status_code == 500
     assert r.json()["error"]["request_id"]
@@ -161,7 +161,7 @@ def test_failure_inside_close_rolls_back_everything(login, ids, monkeypatch):
     monkeypatch.undo()
     assert db_value("select status from handovers where id = :h", h=ids["main"]) == "open"
     assert ownership_snapshot() == before_owners
-    assert db_value("select lead_user_id from projects where id = :p", p=ids["project_ilt"]) == ids["users"]["old"]
+    assert db_value("select lead_user_id from projects where id = :p", p=ids["project_odm"]) == ids["users"]["old"]
     # Başarılı giriş olayı dışında yeni denetim kaydı yok
     assert db_value("select count(*) from audit_events") == before_audit + 1
 
@@ -169,7 +169,7 @@ def test_failure_inside_close_rolls_back_everything(login, ids, monkeypatch):
 def test_closed_package_is_immutable(login, ids):
     complete_main(login, ids)
     login("admin").post(f"/handovers/{ids['main']}/close")
-    r = login("new").act(ids["main"], ids["insta_item"], "missing", "Kapanıştan sonra itiraz.")
+    r = login("new").act(ids["main"], ids["pos_item"], "missing", "Kapanıştan sonra itiraz.")
     assert r.status_code == 409 and r.json()["error"]["code"] == "handover_closed"
     assert login("admin").post(f"/handovers/{ids['main']}/close").status_code == 409
 

@@ -38,13 +38,13 @@ Uygulama http://127.0.0.1:3000 adresinde açılır. `APP_ENV=development` iken b
 
 | E-posta | Rol |
 |---|---|
-| deniz@kkyt.example | Kurum yöneticisi |
-| ada@kkyt.example | Proje yöneticisi |
-| ece@kkyt.example | Ekip üyesi (devreden) |
-| mert@kkyt.example | Ekip üyesi (devralan) |
-| selin@kkyt.example | BT sorumlusu (iki kurumda üye) |
-| can@kkyt.example | Danışman / denetçi |
-| zeynep@dyre.example | İkinci kurumun yöneticisi (izolasyon testi) |
+| deniz@kuzeyhan.example | Kurum yöneticisi |
+| ada@kuzeyhan.example | Proje yöneticisi |
+| ece@kuzeyhan.example | Ekip üyesi (devreden) |
+| mert@kuzeyhan.example | Ekip üyesi (devralan) |
+| selin@kuzeyhan.example | BT sorumlusu (iki kurumda üye) |
+| can@kuzeyhan.example | Danışman / denetçi |
+| zeynep@lodos.example | İkinci kurumun yöneticisi (izolasyon testi) |
 
 Demo verisini sıfırlamak için: `docker compose exec api python -m app.seed --reset` (yalnız development ve test ortamında çalışır).
 

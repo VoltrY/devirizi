@@ -89,14 +89,14 @@ class Api:
 
 
 EMAILS = {
-    "admin": "deniz@kkyt.example",
-    "old": "ece@kkyt.example",
-    "new": "mert@kkyt.example",
-    "it": "selin@kkyt.example",
-    "auditor": "can@kkyt.example",
-    "manager": "ada@kkyt.example",
-    "other": "zeynep@dyre.example",
-    "other_member": "baran@dyre.example",
+    "admin": "deniz@kuzeyhan.example",
+    "old": "ece@kuzeyhan.example",
+    "new": "mert@kuzeyhan.example",
+    "it": "selin@kuzeyhan.example",
+    "auditor": "can@kuzeyhan.example",
+    "manager": "ada@kuzeyhan.example",
+    "other": "zeynep@lodos.example",
+    "other_member": "baran@lodos.example",
 }
 
 
@@ -127,8 +127,8 @@ def ids():
     with SessionLocal() as db:
         users = {u.email: u.id for u in db.scalars(select(User))}
         h = {h.title: h for h in db.scalars(select(Handover))}
-        main = h["2026–2027 yönetim dönemi devri"]
-        late = h["Bahar Hackathonu dosya ve hesap devri"]
+        main = h["Ödeme sistemleri müdürlüğü devri"]
+        late = h["Kredi platformu dosya ve hesap devri"]
         other = h["Yazılım sorumluluğu devri"]
         db_items = db.scalars(select(HandoverItem)).all()
         items = {(i.handover_id, i.asset.name): i.id for i in db_items if i.asset}
@@ -139,23 +139,23 @@ def ids():
         "main": main.id,
         "late": late.id,
         "other": other.id,
-        "mail_item": items[(main.id, "Topluluk kurumsal e-posta hesabı")],
-        "insta_item": items[(main.id, "Instagram hesabı @kkyt.official")],
-        "late_drive_item": items[(late.id, "Hackathon Drive klasörü")],
-        "late_ticket_item": items[(late.id, "Etkinlik bilet sistemi hesabı")],
-        "late_form_item": items[(late.id, "Hackathon kayıt formu")],
+        "mail_item": items[(main.id, "Ödeme operasyonları e-posta hesabı")],
+        "pos_item": items[(main.id, "Sanal POS yönetici hesabı")],
+        "late_drive_item": items[(late.id, "Kredi platformu Drive klasörü")],
+        "late_score_item": items[(late.id, "Kredi skorlama servisi hesabı")],
+        "late_form_item": items[(late.id, "KOBİ kredi ön başvuru formu")],
         "project_item": next(i.id for i in db_items if i.handover_id == main.id and i.project_id),
-        "other_item": items[(other.id, "Robotik GitHub organizasyonu")],
-        "mail_asset": assets[(1, "Topluluk kurumsal e-posta hesabı")],
-        "insta_asset": assets[(1, "Instagram hesabı @kkyt.official")],
-        "github_asset": assets[(1, "GitHub organizasyonu kkyt-dev")],
-        "domain_asset": assets[(1, "Web alan adı kkyt.example")],
+        "other_item": items[(other.id, "Poliçe sistemi GitHub organizasyonu")],
+        "mail_asset": assets[(1, "Ödeme operasyonları e-posta hesabı")],
+        "pos_asset": assets[(1, "Sanal POS yönetici hesabı")],
+        "github_asset": assets[(1, "GitHub organizasyonu kuzeyhan-dev")],
+        "domain_asset": assets[(1, "Web alan adı kuzeyhan.example")],
         "tutanak_asset": assets[(1, "Yönetim kurulu toplantı tutanakları")],
-        "other_asset": assets[(2, "Robotik GitHub organizasyonu")],
+        "other_asset": assets[(2, "Poliçe sistemi GitHub organizasyonu")],
         "project_web": projects[(1, "PRJ-WEB")],
-        "project_ilt": projects[(1, "PRJ-ILT")],
-        "project_etk": projects[(1, "PRJ-ETK")],
-        "project_other": projects[(2, "PRJ-ROB")],
+        "project_odm": projects[(1, "PRJ-ODM")],
+        "project_krd": projects[(1, "PRJ-KRD")],
+        "project_other": projects[(2, "PRJ-POL")],
     }
 
 
@@ -182,12 +182,12 @@ def audit_count(**filters) -> int:
 def complete_main(login, ids, *, auditor=True, project=True):
     """Ana senaryoyu kapanışa hazır hale getirir."""
     old, new, it, aud = login("old"), login("new"), login("it"), login("auditor")
-    for item in (ids["mail_item"], ids["insta_item"]):
+    for item in (ids["mail_item"], ids["pos_item"]):
         assert old.act(ids["main"], item, "deliver").status_code == 200
         assert new.act(ids["main"], item, "accept").status_code == 200
         assert it.act(ids["main"], item, "it_removal").status_code == 200
     if auditor:
-        assert aud.act(ids["main"], ids["insta_item"], "auditor").status_code == 200
+        assert aud.act(ids["main"], ids["pos_item"], "auditor").status_code == 200
     if project:
         assert old.act(ids["main"], ids["project_item"], "deliver", "Güncel proje bilgisi").status_code == 200
         assert new.act(ids["main"], ids["project_item"], "accept").status_code == 200

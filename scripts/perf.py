@@ -51,7 +51,7 @@ def session(name: str, barrier: threading.Barrier) -> None:
                 errors.append(f"{name} {method} {path} -> {status}")
         return json.loads(payload) if payload else None
 
-    call("POST", "/auth/login", {"email": f"{name}@kkyt.example", "password": "Demo1234!"}, timed=False)
+    call("POST", "/auth/login", {"email": f"{name}@kuzeyhan.example", "password": "Demo1234!"}, timed=False)
     assets = call("GET", "/assets", timed=False)["items"]
     handovers = call("GET", "/handovers", timed=False)
     projects = call("GET", "/projects", timed=False)

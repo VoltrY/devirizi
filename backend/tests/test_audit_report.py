@@ -11,11 +11,11 @@ from conftest import complete_main
 
 def test_every_critical_success_is_in_audit_with_actor_time_target_outcome(login, ids):
     complete_main(login, ids)
-    login("new").act(ids["main"], ids["insta_item"], "missing", "Yedek kodlar eksik.")
-    login("old").act(ids["main"], ids["insta_item"], "deliver", "Yedek kodlar verildi.")
-    login("new").act(ids["main"], ids["insta_item"], "accept")
-    login("it").act(ids["main"], ids["insta_item"], "it_removal")
-    login("auditor").act(ids["main"], ids["insta_item"], "auditor")
+    login("new").act(ids["main"], ids["pos_item"], "missing", "Yedek kodlar eksik.")
+    login("old").act(ids["main"], ids["pos_item"], "deliver", "Yedek kodlar verildi.")
+    login("new").act(ids["main"], ids["pos_item"], "accept")
+    login("it").act(ids["main"], ids["pos_item"], "it_removal")
+    login("auditor").act(ids["main"], ids["pos_item"], "auditor")
     login("admin").post(f"/handovers/{ids['main']}/close")
     events = login("admin").get(f"/audit?handover_id={ids['main']}&limit=500").json()["items"]
     expected = {"handover.created", "item.delivered", "item.accepted", "item.it_removal", "item.auditor",
@@ -53,8 +53,8 @@ def test_pdf_report_is_consistent_and_labels_human_declaration(login, ids):
     r = login("auditor").get(f"/handovers/{ids['main']}/report")
     assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
     text = " ".join(p.extract_text() for p in PdfReader(io.BytesIO(r.content)).pages).replace("\n", " ")
-    for needle in ("Devirİzi", "yönetim dönemi devri", "Instagram hesabı @kkyt.official", "İnsan beyanı",
-                   "manuel beyan", "Kapalı", "İletişim ve Sosyal Medya", "Karar notu", "Ece Yıldız", "Mert Aydın",
+    for needle in ("Devirİzi", "Ödeme sistemleri müdürlüğü devri", "Sanal POS yönetici hesabı", "İnsan beyanı",
+                   "manuel beyan", "Kapalı", "Ödeme Sistemleri ve Mutabakat", "Karar notu", "Ece Yıldız", "Mert Aydın",
                    "Denetçi onayı"):
         assert needle in text, needle
 

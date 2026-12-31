@@ -23,10 +23,10 @@ def db_state() -> tuple:
 
 
 def test_login_sets_httponly_session_and_returns_profile(anon):
-    r = anon.post("/auth/login", {"email": "deniz@kkyt.example", "password": "Demo1234!"}, csrf=False)
+    r = anon.post("/auth/login", {"email": "deniz@kuzeyhan.example", "password": "Demo1234!"}, csrf=False)
     assert r.status_code == 200
     body = r.json()
-    assert body["role"] == "admin" and body["org"]["name"] == "Kuzey Kampüs Yazılım Topluluğu"
+    assert body["role"] == "admin" and body["org"]["name"] == "Kuzeyhan Finansal Hizmetler A.Ş."
     session = next(c for c in r.headers.get_list("set-cookie") if c.startswith("devirizi_session="))
     assert "httponly" in session.lower() and "samesite=lax" in session.lower()
     assert "password" not in r.text.lower()
@@ -34,7 +34,7 @@ def test_login_sets_httponly_session_and_returns_profile(anon):
 
 def test_wrong_password_is_401_and_audited(anon):
     before = audit_count(action="auth.login_failed")
-    r = anon.post("/auth/login", {"email": "deniz@kkyt.example", "password": "yanlis-parola"}, csrf=False)
+    r = anon.post("/auth/login", {"email": "deniz@kuzeyhan.example", "password": "yanlis-parola"}, csrf=False)
     assert r.status_code == 401
     assert r.json()["error"]["code"] == "invalid_credentials"
     assert audit_count(action="auth.login_failed") == before + 1
@@ -64,7 +64,7 @@ def test_session_length_is_capped_at_eight_hours(monkeypatch):
 
     monkeypatch.setenv("SESSION_HOURS", "72")
     assert Settings().session_hours == 8
-    api = Api("deniz@kkyt.example")
+    api = Api("deniz@kuzeyhan.example")
     expires = datetime.fromisoformat(api.me["session_expires_at"])
     created = datetime.fromisoformat(db_value("select max(created_at)::text from sessions").replace(" ", "T"))
     assert expires - created <= timedelta(hours=8, seconds=5)
@@ -82,7 +82,7 @@ def test_deactivated_member_loses_access_immediately(login, ids):
     assert r.status_code == 200
     assert member.get("/dashboard").status_code == 401
     relogin = Api()
-    r = relogin.post("/auth/login", {"email": "mert@kkyt.example", "password": "Demo1234!"}, csrf=False)
+    r = relogin.post("/auth/login", {"email": "mert@kuzeyhan.example", "password": "Demo1234!"}, csrf=False)
     assert r.status_code == 403
 
 
@@ -103,22 +103,22 @@ def test_role_change_takes_effect_on_next_request(login, ids):
 # --- 20 negatif yetki denemesi (K-02 hedefi 0/20 izin dışı sonuç) ------------------------
 
 def _attempts(ids):
-    main, insta, mail = ids["main"], ids["insta_asset"], ids["mail_item"]
+    main, pos, mail = ids["main"], ids["pos_asset"], ids["mail_item"]
     return [
         ("anonim varlık listesi", None, "get", "/assets", None, 401),
         ("anonim paket oluşturma", None, "post", "/handovers", {"title": "x"}, 401),
         ("başka kurum paket okuma", "other", "get", f"/handovers/{main}", None, 404),
-        ("başka kurum varlık okuma", "other", "get", f"/assets/{insta}", None, 404),
-        ("başka kurum varlık düzenleme", "other", "patch", f"/assets/{insta}", {"name": "Ele geçirildi"}, 404),
+        ("başka kurum varlık okuma", "other", "get", f"/assets/{pos}", None, 404),
+        ("başka kurum varlık düzenleme", "other", "patch", f"/assets/{pos}", {"name": "Ele geçirildi"}, 404),
         ("başka kurum paket kapatma", "other", "post", f"/handovers/{main}/close", None, 404),
         ("başka kurum PDF", "other", "get", f"/handovers/{main}/report", None, 404),
-        ("başka kurum proje bilgisi ekleme", "other", "post", f"/projects/{ids['project_ilt']}/entries",
+        ("başka kurum proje bilgisi ekleme", "other", "post", f"/projects/{ids['project_odm']}/entries",
          {"kind": "task", "title": "Sızma"}, 404),
         ("ekip üyesi varlık ekleme", "new", "post", "/assets",
          {"name": "Yeni", "kind": "email", "project_id": ids["project_web"], "primary_owner_id": ids["users"]["new"]}, 403),
         ("ekip üyesi paket oluşturma", "new", "post", "/handovers",
          {"title": "Deneme", "from_user_id": ids["users"]["old"], "to_user_id": ids["users"]["new"],
-          "due_date": "2099-01-01", "asset_ids": [insta]}, 403),
+          "due_date": "2099-01-01", "asset_ids": [pos]}, 403),
         ("ekip üyesi rol atama", "new", "patch", f"/members/{ids['users']['new']}", {"role": "admin"}, 403),
         ("BT denetim geçmişi", "it", "get", "/audit", None, 403),
         ("devralan PDF", "new", "get", f"/handovers/{main}/report", None, 403),
@@ -128,7 +128,7 @@ def _attempts(ids):
         ("proje yöneticisi kapanış", "manager", "post", f"/handovers/{main}/close", None, 403),
         ("ekip üyesi başkasının varlığı", "new", "get", f"/assets/{ids['github_asset']}", None, 404),
         ("ekip üyesi başkasının kişi görünümü", "new", "get", f"/members/{ids['users']['admin']}", None, 403),
-        ("sorumlu olmayan proje düzenleme", "new", "patch", f"/projects/{ids['project_ilt']}", {"phase": "closing"}, 403),
+        ("sorumlu olmayan proje düzenleme", "new", "patch", f"/projects/{ids['project_odm']}", {"phase": "closing"}, 403),
     ]
 
 
@@ -140,7 +140,7 @@ def test_twenty_unauthorized_attempts_change_and_leak_nothing(login, ids, anon):
     for name, who, method, url, body, expected in attempts:
         api = anon if who is None else login(who)
         r = api.get(url) if method == "get" else getattr(api, method)(url, body)
-        leaked = who == "other" and ("kkyt" in r.text.lower() or "Instagram" in r.text)
+        leaked = who == "other" and ("kuzeyhan" in r.text.lower() or "Sanal POS" in r.text)
         if r.status_code != expected or leaked:
             failures.append((name, r.status_code, r.text[:120]))
     assert failures == []
@@ -150,11 +150,11 @@ def test_twenty_unauthorized_attempts_change_and_leak_nothing(login, ids, anon):
 def test_csrf_missing_or_wrong_token_is_rejected(login, ids):
     admin = login("admin")
     before = db_state()
-    r = admin.patch(f"/assets/{ids['insta_asset']}", {"name": "CSRF yok"}, csrf=False)
+    r = admin.patch(f"/assets/{ids['pos_asset']}", {"name": "CSRF yok"}, csrf=False)
     assert r.status_code == 403 and r.json()["error"]["code"] == "csrf_failed"
-    r = admin.c.patch(f"/api/assets/{ids['insta_asset']}", json={"name": "Yanlış"}, headers={"x-csrf-token": "sahte"})
+    r = admin.c.patch(f"/api/assets/{ids['pos_asset']}", json={"name": "Yanlış"}, headers={"x-csrf-token": "sahte"})
     assert r.status_code == 403
-    r = admin.c.patch(f"/api/assets/{ids['insta_asset']}", json={"name": "Yabancı köken"},
+    r = admin.c.patch(f"/api/assets/{ids['pos_asset']}", json={"name": "Yabancı köken"},
                       headers={**admin.csrf, "origin": "https://kotu.example"})
     assert r.status_code == 403 and r.json()["error"]["code"] == "origin_rejected"
     assert db_state() == before
@@ -172,7 +172,7 @@ def test_other_org_lists_never_contain_main_org_rows(login):
         r = other.get(url)
         assert r.status_code == 200, url
         # Selin iki kurumda üye olduğu için kendi e-postası görünebilir; ana kurumun kayıtları görünmemeli
-        for secret in ("Kuzey Kampüs", "Instagram", "deniz@kkyt", "ece@kkyt", "PRJ-ILT", "DVR-2026-002"):
+        for secret in ("Kuzeyhan Finansal", "Sanal POS", "deniz@kuzeyhan", "ece@kuzeyhan", "PRJ-ODM", "DVR-2026-002"):
             assert secret not in r.text, (url, secret)
 
 
@@ -180,11 +180,11 @@ def test_org_switch_scopes_data_to_selected_org(login):
     it = login("it")
     orgs = {o["name"]: o["id"] for o in it.me["organizations"]}
     assert len(orgs) == 2
-    r = it.post("/auth/switch-org", {"org_id": orgs["Doğu Yakası Robotik Ekibi"]})
+    r = it.post("/auth/switch-org", {"org_id": orgs["Lodos Sigorta Aracılık Ltd. Şti."]})
     assert r.status_code == 200
     names = [a["name"] for a in it.get("/assets").json()["items"]]
-    assert "Robotik GitHub organizasyonu" in names
-    assert "Instagram hesabı @kkyt.official" not in names
+    assert "Poliçe sistemi GitHub organizasyonu" in names
+    assert "Sanal POS yönetici hesabı" not in names
 
 
 @pytest.mark.parametrize("who", ["new", "old"])

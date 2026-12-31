@@ -17,10 +17,10 @@ def _asset_id(api, name):
 
 def test_manager_creates_package_with_pending_items_notifications_and_audit(login, ids):
     manager = login("manager")
-    domain = _asset_id(manager, "Web alan adı kkyt.example")
+    domain = _asset_id(manager, "Web alan adı kuzeyhan.example")
     r = manager.post("/handovers", {"title": "Alan adı devri", "from_user_id": ids["users"]["old"],
                                     "to_user_id": ids["users"]["manager"], "due_date": FUTURE,
-                                    "asset_ids": [domain], "project_ids": [ids["project_etk"]]})
+                                    "asset_ids": [domain], "project_ids": [ids["project_krd"]]})
     assert r.status_code == 201, r.text
     h = r.json()
     assert h["code"].endswith("-003")
@@ -37,17 +37,17 @@ def test_manager_creates_package_with_pending_items_notifications_and_audit(logi
     ({"to_user_id": "old"}, 422, "same_person"),
     ({"due_date": (date.today() - timedelta(days=1)).isoformat()}, 422, "due_in_past"),
     ({"asset_ids": ["github"]}, 422, "owner_mismatch"),
-    ({"asset_ids": ["insta"]}, 409, "asset_in_open_handover"),
+    ({"asset_ids": ["pos"]}, 409, "asset_in_open_handover"),
     ({"asset_ids": ["other"]}, 422, "invalid_asset"),
-    ({"project_ids": ["ilt"]}, 409, "project_in_open_handover"),
+    ({"project_ids": ["odm"]}, 409, "project_in_open_handover"),
     ({"to_user_id": "other"}, 422, "invalid_member"),
 ])
 def test_invalid_package_is_rejected_and_nothing_is_created(login, ids, change, status, code):
     admin = login("admin")
     body = {"title": "Geçersiz paket", "from_user_id": ids["users"]["old"], "to_user_id": ids["users"]["manager"],
-            "due_date": FUTURE, "asset_ids": [_asset_id(admin, "Web alan adı kkyt.example")]}
+            "due_date": FUTURE, "asset_ids": [_asset_id(admin, "Web alan adı kuzeyhan.example")]}
     lookup = {"old": ids["users"]["old"], "other": ids["users"]["other"], "github": ids["github_asset"],
-              "insta": ids["insta_asset"], "ilt": ids["project_ilt"]}
+              "pos": ids["pos_asset"], "odm": ids["project_odm"]}
     for k, v in change.items():
         if isinstance(v, list):
             v = [lookup.get(x, x) for x in v]
@@ -64,8 +64,8 @@ def test_invalid_package_is_rejected_and_nothing_is_created(login, ids, change, 
 
 
 def test_concurrent_creates_with_same_asset_only_one_succeeds(ids):
-    domain = Api("deniz@kkyt.example").get("/assets?q=Web alan").json()["items"][0]["id"]
-    clients = [Api("deniz@kkyt.example"), Api("ada@kkyt.example")]
+    domain = Api("deniz@kuzeyhan.example").get("/assets?q=Web alan").json()["items"][0]["id"]
+    clients = [Api("deniz@kuzeyhan.example"), Api("ada@kuzeyhan.example")]
     barrier = threading.Barrier(2)
     codes = []
 
@@ -86,8 +86,8 @@ def test_concurrent_creates_with_same_asset_only_one_succeeds(ids):
 
 def test_eligible_lists_assets_and_projects_with_block_reasons(login, ids):
     data = login("admin").get(f"/handovers/eligible?from_user_id={ids['users']['old']}").json()
-    insta = next(a for a in data["assets"] if a["name"] == "Instagram hesabı @kkyt.official")
-    assert "açık devirde" in insta["blocked_reason"]
-    ilt = next(p for p in data["projects"] if p["code"] == "PRJ-ILT")
-    assert ilt["is_lead"] and "açık devirde" in ilt["blocked_reason"]
+    pos = next(a for a in data["assets"] if a["name"] == "Sanal POS yönetici hesabı")
+    assert "açık devirde" in pos["blocked_reason"]
+    odm = next(p for p in data["projects"] if p["code"] == "PRJ-ODM")
+    assert odm["is_lead"] and "açık devirde" in odm["blocked_reason"]
     assert login("new").get(f"/handovers/eligible?from_user_id={ids['users']['old']}").status_code == 403

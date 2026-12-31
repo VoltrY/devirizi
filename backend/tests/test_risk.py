@@ -41,21 +41,21 @@ def test_level_thresholds(score, level):
 
 def test_auditor_requirement_survives_risk_drop(login, ids):
     admin = login("admin")
-    r = admin.patch(f"/assets/{ids['insta_asset']}", {"secondary_owner_ids": [ids["users"]["admin"]]})
+    r = admin.patch(f"/assets/{ids['pos_asset']}", {"secondary_owner_ids": [ids["users"]["admin"]]})
     assert r.status_code == 200
     assert r.json()["risk"]["level"] == "medium"
-    item = next(i for i in admin.get(f"/handovers/{ids['main']}").json()["items"] if i["id"] == ids["insta_item"])
+    item = next(i for i in admin.get(f"/handovers/{ids['main']}").json()["items"] if i["id"] == ids["pos_item"])
     assert item["requires_auditor"] is True
     assert any(c["kind"] == "auditor" for c in item["checks"])
 
 
 def test_missing_report_escalates_medium_asset_and_requirement_stays(login, ids):
     admin = login("admin")
-    x = next(a for a in admin.get("/assets?q=X hesabı").json()["items"])
-    assert x["risk"]["score"] == 50
-    h = admin.post("/handovers", {"title": "X hesabı devri", "from_user_id": ids["users"]["old"],
+    portal = next(a for a in admin.get("/assets?q=Banka entegrasyon portalı").json()["items"])
+    assert portal["risk"]["score"] == 50
+    h = admin.post("/handovers", {"title": "Banka entegrasyon portalı devri", "from_user_id": ids["users"]["old"],
                                   "to_user_id": ids["users"]["new"], "due_date": "2099-01-01",
-                                  "asset_ids": [x["id"]]}).json()
+                                  "asset_ids": [portal["id"]]}).json()
     item = h["items"][0]["id"]
     assert h["items"][0]["requires_auditor"] is False
     login("old").act(h["id"], item, "deliver")
@@ -70,7 +70,7 @@ def test_missing_report_escalates_medium_asset_and_requirement_stays(login, ids)
 
 
 def test_risk_components_are_visible_on_asset_detail(login, ids):
-    detail = login("admin").get(f"/assets/{ids['insta_asset']}").json()
+    detail = login("admin").get(f"/assets/{ids['pos_asset']}").json()
     factors = {f["code"]: f for f in detail["risk"]["factors"]}
     assert factors["privileged"]["applies"] and factors["no_secondary"]["applies"]
     assert factors["stale_verification"]["applies"]

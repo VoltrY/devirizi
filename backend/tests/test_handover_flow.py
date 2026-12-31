@@ -10,20 +10,20 @@ def _item(detail, item_id):
 
 def test_scenario_one_missing_redelivery_and_approvals(login, ids):
     old, new, it, aud, admin = login("old"), login("new"), login("it"), login("auditor"), login("admin")
-    h, insta = ids["main"], ids["insta_item"]
+    h, pos = ids["main"], ids["pos_item"]
 
-    assert new.act(h, insta, "accept").status_code == 409  # teslim yok
-    r = old.act(h, insta, "deliver", "Yönetici daveti gönderildi.")
+    assert new.act(h, pos, "accept").status_code == 409  # teslim yok
+    r = old.act(h, pos, "deliver", "Yönetici daveti gönderildi.")
     assert r.status_code == 200
-    item = _item(r.json(), insta)
+    item = _item(r.json(), pos)
     assert item["status"] == "delivered" and item["checks"][0]["at"]
-    assert it.act(h, insta, "it_removal").status_code == 409  # kabul yok
-    assert new.act(h, insta, "missing", "kısa").status_code == 422  # gerekçe en az 5 karakter
+    assert it.act(h, pos, "it_removal").status_code == 409  # kabul yok
+    assert new.act(h, pos, "missing", "kısa").status_code == 422  # gerekçe en az 5 karakter
 
-    assert new.act(h, insta, "accept").status_code == 200
-    assert it.act(h, insta, "it_removal").status_code == 200
-    r = new.act(h, insta, "missing", "Eski başkanın yöneticiliği hâlâ aktif.")
-    item = _item(r.json(), insta)
+    assert new.act(h, pos, "accept").status_code == 200
+    assert it.act(h, pos, "it_removal").status_code == 200
+    r = new.act(h, pos, "missing", "Eski müdürün yöneticiliği hâlâ aktif.")
+    item = _item(r.json(), pos)
     assert item["status"] == "missing"
     assert {c["kind"]: c["done"] for c in item["checks"]} == {
         "delivery": True, "acceptance": False, "it_removal": False, "auditor": False}
@@ -33,17 +33,17 @@ def test_scenario_one_missing_redelivery_and_approvals(login, ids):
     r = admin.post(f"/handovers/{h}/close")
     assert r.status_code == 409 and any(b["code"] == "objection_open" for b in r.json()["error"]["blockers"])
 
-    assert old.act(h, insta, "deliver").status_code == 422  # düzeltme açıklaması zorunlu
-    r = old.act(h, insta, "deliver", "Eski yönetici yetkisi kaldırıldı.")
-    item = _item(r.json(), insta)
+    assert old.act(h, pos, "deliver").status_code == 422  # düzeltme açıklaması zorunlu
+    r = old.act(h, pos, "deliver", "Eski yönetici yetkisi kaldırıldı.")
+    item = _item(r.json(), pos)
     assert item["revision"] == 2 and item["status"] == "delivered"
     assert all(a["invalidated_at"] for a in item["history"] if a["revision"] == 1)
 
-    assert aud.act(h, insta, "auditor").status_code == 409  # kabul ve BT önce
-    assert new.act(h, insta, "accept").status_code == 200
-    assert it.act(h, insta, "it_removal", "Instagram panelinde kontrol edildi.").status_code == 200
-    r = aud.act(h, insta, "auditor", "Yüksek riskli hesap incelendi.")
-    item = _item(r.json(), insta)
+    assert aud.act(h, pos, "auditor").status_code == 409  # kabul ve BT önce
+    assert new.act(h, pos, "accept").status_code == 200
+    assert it.act(h, pos, "it_removal", "Sanal POS panelinde kontrol edildi.").status_code == 200
+    r = aud.act(h, pos, "auditor", "Yüksek riskli hesap incelendi.")
+    item = _item(r.json(), pos)
     assert item["status"] == "approved"
 
 
@@ -54,7 +54,7 @@ def test_objection_on_approved_item_reopens_it(login, ids):
     new.act(h, mail, "accept")
     r = it.act(h, mail, "it_removal")
     assert _item(r.json(), mail)["status"] == "approved"
-    r = new.act(h, mail, "missing", "Kurtarma telefonu hâlâ eski başkanda.")
+    r = new.act(h, mail, "missing", "Kurtarma telefonu hâlâ eski müdürde.")
     item = _item(r.json(), mail)
     assert item["status"] == "missing"
     assert not any(c["done"] for c in item["checks"] if c["kind"] != "delivery")
@@ -116,7 +116,7 @@ def test_project_change_after_delivery_invalidates_acceptance(login, ids):
     h, p = ids["main"], ids["project_item"]
     old.act(h, p, "deliver")
     new.act(h, p, "accept")
-    r = old.post(f"/projects/{ids['project_ilt']}/entries", {"kind": "decision", "title": "Yeni karar sonradan eklendi"})
+    r = old.post(f"/projects/{ids['project_odm']}/entries", {"kind": "decision", "title": "Yeni karar sonradan eklendi"})
     assert r.status_code == 201
     item = _item(new.get(f"/handovers/{h}").json(), p)
     assert item["status"] == "pending" and item["revision"] == 2
