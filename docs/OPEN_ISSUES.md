@@ -7,7 +7,6 @@
 | Gecikme bildirimi zamanlaması | Genel bakış veya bildirimler açılınca üretiliyor. Kimse girmezse e-posta gecikir. | İstenirse günlük cron ile `GET /api/dashboard` çağrısı veya küçük bir komut. |
 | Kurumsal Proje Öneri Raporu | Depoda yok, okunamadı. | Dosya eklenirse kapsamla karşılaştırılmalı. |
 | EA proje dosyası | Depoda yok; diyagramlar yalnız SRS PDF'inde. Farklar DECISIONS.md'de. | EA modeli uygulamaya göre güncellenecekse proje dosyası gerekir. |
-| Sunum (DevirIzi_Gorsel_Sunum.pptx) | İstek üzerine dokunulmadı. | Uygulamanın son hâline göre güncellenecek (ekran görüntüleri docs/screenshots). |
 | Erişilebilirlik taraması | Otomatik tarama yapılmadı; karşıtlık elle hesaplandı, formlar etiketli. | axe veya Lighthouse taraması. |
 | Tarayıcı kapsamı | Yalnız Chromium'da test edildi. | Firefox ve Safari'de en az Senaryo 1. |
 | Parola sıfırlama | Yok. Yönetici yeni üye için ilk parolayı belirler; unutulan parola için akış yok. | SRS istemiyor; gerçek kullanımda e-postayla sıfırlama gerekir. |

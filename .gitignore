@@ -1,5 +1,6 @@
 # Kaynak raporlar ve prototip arşivi (kişisel bilgi içerir, repoya alınmaz)
 /*.pdf
+/rapor/
 /*.zip
 .env
 .env.*

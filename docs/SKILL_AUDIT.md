@@ -53,3 +53,23 @@ Bu depoların içeriği okunmadı. Tablo GitHub API'sinden alınan varsayılan d
 | Cuuper22/anti-slop-design | 404 Not Found. Depo silinmiş, adı değişmiş veya özel olabilir. |
 
 Toplam: 31 depo, 30 erişilebilir, 1 erişilemedi; 4'ünün içeriği okunup uygulandı.
+
+## Sunum için incelenenler (21.12.2026)
+
+GitHub aramasıyla bulunan 25 depo geçici klasöre indirildi. Hiçbir betik çalıştırılmadı, dosyaları bu depoya kopyalanmadı. 11'i okunup `DevirIzi_Gorsel_Sunum.pptx` için kullanıldı.
+
+| Depo | Commit | Okunan | Uygulanan |
+|---|---|---|---|
+| tahiryildiz/insanca | d8b880598a | sunum.md, kalki.md (ilk bölüm) | Her satır "bunu ağzımla böyle söyler miyim" diye okundu, konuşmacı notları konuşma diliyle yazıldı |
+| yucezerey/turkish-anti-ai-skill | 2abf2ffbba | SKILL.md (büyük bölümü), ai-turkcesi-sozlugu.md | Klişe sözlüğü, uzun tire yasağı, "-mAktAdIr" yerine "-yor" |
+| bushrabeg/turkce-humanizer | 65a1a41070 | SKILL.md (ilk yarısı) | Noktalı virgül ve "ama" öncesi virgül yok |
+| oguzhankayan/turkish-native | 6c25f8cbed | SKILL.md | Cümleyi anlamdan yeniden kurma, iddiayı büyütmeme |
+| ibrahimdiken/turkce-humanizer | 160b96b2fa | SKILL.md | Dolgu, üçleme ve soyut sözcük temizliği |
+| Noirkrtx/turkce-dogallastirici | cc34738c6f | SKILL.md (ilk bölümü) | Sayı, terim ve temkin ifadelerini koruma |
+| jhuse25/anti-slop-design-skills | cf80583a27 | antislop-decks/SKILL.md | Başlık mesaj cümlesi, tek fikir, düzenlerin değişmesi, grafikte süs yok |
+| Vinayak-Shukla-03/anti-ai-slop | c414eba61f | references/presentations.md | Üst etiket, simge duvarı ve boş teşekkür slaytı yok |
+| Gabberflast/academic-pptx-skill | 9f2b703ffe | SKILL.md | Kaynak slaytta, kaynakça sonda, sonuç slaytıyla bitiş |
+| LyuWeiBio/slide-design-rules | 651e14c9c5 | SLIDES.md (ilk yarısı) | En küçük yazı 12 punto, süs çizgisi ve kart yığını yok |
+| dmmdea/humanize-presentations | 9510a5f5ae | SKILL.md (ilk yarısı) | Slayt başına kelime sınırı, anlatım notlara taşındı |
+
+İndirilip bu çalışmada okunmayanlar: batuhan-bas/trilingua (69a070f16b), ch040602/anti-ai-slop (171db9c7da), DevVettel/turkish-humanizer (1bd8652315), durmazoguzhan/turkish-humanify (debe15f8bc), FlyerFukas/yz-iz-denetimi (c3e9627559), gazikose/once-anlamak (f0e80f84c3), hardikpandya/stop-slop (8da1f03018), ItsssssJack/power-design (f0c4143a38), kenosdota/humanizer-tr (b458fb64dc), mesutbsdgn/turkce-ai-durulac (d8938e9b0b), mustafakbaser/turkish-ai-humanizer (d4a04aa8b6), RizgarOzan/turkce-humanizer (fbdca89ed8), yavuzc78/anti-ai-slop-editor (eab194ed86), yavuzmeteafsar/plainspoken (06db9852ff).
